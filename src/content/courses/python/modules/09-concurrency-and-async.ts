@@ -1,0 +1,112 @@
+import type { Module } from "@/types/content";
+import threadsProcessesAndTheGil from "../lessons/concurrency-and-async/threads-processes-and-the-gil";
+import asyncioFundamentals from "../lessons/concurrency-and-async/asyncio-fundamentals";
+
+const concurrencyAndAsync: Module = {
+  slug: "concurrency-and-async",
+  title: "Concurrency: Threads, Processes and asyncio",
+  level: "advanced",
+  introduction: "Real programs spend most of their time waiting on networks, disks and APIs, or crunching data that could use every CPU core. This module shows how Python handles both. You will learn what the Global Interpreter Lock actually does, when threads help and when they do not, how process pools give true parallelism, and what the free-threaded Python 3.13 build changes. Then you will master asyncio: coroutines, Tasks, TaskGroups, timeouts, cancellation, semaphores, queues and the golden rule of never blocking the event loop. These are the foundations for FastAPI services and for calling LLM APIs at scale later in the course.",
+  objectives: [
+    "Classify work as I/O-bound or CPU-bound and choose threads, processes or asyncio accordingly",
+    "Explain the GIL, its switch interval and why it does not make code thread-safe",
+    "Use concurrent.futures executors, locks and queues to build safe concurrent programs",
+    "Write asyncio code with TaskGroup, timeouts, correct cancellation and bounded concurrency",
+    "Integrate blocking and CPU-heavy code into async programs without stalling the event loop",
+  ],
+  lessons: [threadsProcessesAndTheGil, asyncioFundamentals],
+  quiz: [
+    {
+      id: "m9-choose-model",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A job resizes 10,000 images using a pure-Python image routine. Which approach makes it faster on an 8-core machine with standard CPython 3.13?",
+      options: ["asyncio with 10,000 tasks", "ThreadPoolExecutor with 8 workers", "ProcessPoolExecutor with about 8 workers", "A single thread; Python cannot use multiple cores"],
+      answer: 2,
+      optionNotes: ["asyncio overlaps waiting, not computation; all tasks share one thread.", "CPU-bound threads take turns holding the GIL.", null, "Separate processes each have their own GIL and can use all cores."],
+      explanation: "The work is CPU-bound pure Python, so only multiple processes (each with its own interpreter and GIL) run it in parallel.",
+    },
+    {
+      id: "m9-gil-release",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "In standard CPython, when does a thread release the GIL? (Select all that apply)",
+      options: ["During blocking I/O such as socket reads and `time.sleep`", "When the switch interval expires and another thread is waiting", "Inside C extensions that explicitly release it, such as many NumPy operations", "Before every single bytecode instruction"],
+      answers: [0, 1, 2],
+      explanation: "The GIL is released around blocking system calls, by C code that opts in, and when another thread requests it after the 5 ms switch interval. It is not released between every bytecode.",
+    },
+    {
+      id: "m9-await-order",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "What does this print?",
+      code: { language: "python", code: `import asyncio\n\nasync def say(msg, delay):\n    await asyncio.sleep(delay)\n    print(msg)\n\nasync def main():\n    async with asyncio.TaskGroup() as tg:\n        tg.create_task(say("slow", 0.2))\n        tg.create_task(say("fast", 0.1))\n    print("done")\n\nasyncio.run(main())` },
+      options: ["slow, fast, done", "fast, slow, done", "done, fast, slow", "fast, done, slow"],
+      answer: 1,
+      explanation: "Both tasks run concurrently, so `fast` finishes first. The TaskGroup waits for both before the block exits, so `done` is last.",
+    },
+    {
+      id: "m9-lock-asyncio",
+      format: "boolean",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "In asyncio, code between two `await` points cannot be interleaved with other tasks on the same event loop.",
+      answer: true,
+      explanation: "asyncio is cooperative and single-threaded: task switches happen only at `await`. That is why a plain counter update without awaits needs no lock in asyncio, unlike in threaded code. You still need `asyncio.Lock` if a critical section contains an await.",
+    },
+    {
+      id: "m9-cancel-bug",
+      format: "single",
+      category: "bug",
+      difficulty: "hard",
+      prompt: "A coroutine wraps its work in `try: ... except BaseException: log(...)` with no re-raise. What breaks?",
+      options: ["Nothing; logging is enough", "Timeouts and TaskGroup cancellation stop working because `CancelledError` is swallowed", "The event loop crashes immediately", "Only KeyboardInterrupt is affected"],
+      answer: 1,
+      explanation: "`CancelledError` is a `BaseException`. Catching it without re-raising makes the task ignore cancellation, so deadlines and shutdown can hang.",
+    },
+    {
+      id: "m9-as-completed",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Which `concurrent.futures` function yields futures in the order they finish (fill in the name)?",
+      accepted: ["as_completed", "concurrent.futures.as_completed"],
+      explanation: "`as_completed(futures)` yields each future as soon as it is done, unlike `Executor.map`, which preserves input order.",
+    },
+  ],
+  assignment: {
+    title: "A concurrent document ingestion pipeline",
+    brief: "Build a command-line tool that ingests a list of URLs (one per line in a text file), downloads them concurrently with asyncio, extracts word counts in a process pool, and writes a JSON report. It mirrors the first stage of a RAG ingestion pipeline: fetch many documents quickly without overloading the sources, and do the CPU-heavy processing in parallel.",
+    requirements: [
+      "Download with a single shared `httpx.AsyncClient`, at most N concurrent requests (configurable, default 5) and a per-request timeout via `asyncio.timeout`",
+      "Retry transient failures (`httpx.TransportError`, `TimeoutError`, HTTP 429/503) up to 3 times with exponential backoff",
+      "Hand downloaded bodies to a `ProcessPoolExecutor` through `loop.run_in_executor` for word counting (module-level function, `__main__` guard)",
+      "Use `asyncio.TaskGroup` for orchestration and record per-URL errors instead of failing the whole run",
+      "Write `report.json` with per-URL status, byte size, top 10 words and elapsed time",
+    ],
+    acceptanceCriteria: [
+      "With 20 URLs and a limit of 5, no more than 5 requests are ever in flight (verified with a counter or logs)",
+      "An unreachable URL appears in the report with an error and does not stop the others",
+      "Pressing Ctrl+C cancels in-flight downloads and exits without a hanging process pool or unawaited-task warnings",
+      "No blocking calls (`time.sleep`, `requests`) appear in coroutines",
+      "Running on macOS or Windows works (spawn start method)",
+    ],
+    stretchGoals: [
+      "Replace the semaphore with a fixed pool of queue consumers and compare throughput",
+      "Add a token-bucket rate limiter (requests per second) on top of the concurrency limit",
+      "Run the word counting on the free-threaded 3.13t build with a ThreadPoolExecutor and compare timings with the process pool",
+    ],
+  },
+  summary: [
+    "Pick the model by bottleneck: threads or asyncio for I/O-bound work, processes for CPU-bound pure Python.",
+    "The GIL serialises bytecode execution but is released during I/O; it never makes multi-step operations atomic, so use locks or queues.",
+    "concurrent.futures unifies thread and process pools; process pools need picklable top-level functions and the main guard.",
+    "asyncio runs many coroutines on one thread; TaskGroup gives structured concurrency, asyncio.timeout gives deadlines, and CancelledError must always propagate.",
+    "Never block the event loop: use async libraries, asyncio.to_thread and process pools, and bound fan-out with semaphores or queues.",
+  ],
+};
+
+export default concurrencyAndAsync;

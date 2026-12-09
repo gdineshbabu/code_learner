@@ -1,0 +1,120 @@
+import type { Module } from "@/types/content";
+import graphRepresentationAndTraversal from "../lessons/graphs/graph-representation-and-traversal";
+import shortestPathsAndTopologicalSort from "../lessons/graphs/shortest-paths-and-topological-sort";
+import unionFindAndMinimumSpanningTrees from "../lessons/graphs/union-find-and-minimum-spanning-trees";
+
+const graphs: Module = {
+  slug: "graphs",
+  title: "Graphs and Graph Algorithms",
+  level: "advanced",
+  introduction: `Graphs generalise every structure so far: a linked list is a path, a tree is a connected acyclic graph, and a grid is a graph whose edges are implied by coordinates. This module starts with representations and the two fundamental traversals, BFS and DFS, then moves to weighted and directed graphs: Dijkstra and Bellman-Ford for shortest paths, and topological sort for dependency ordering. The last lesson adds union-find for incremental connectivity and Kruskal's and Prim's algorithms for minimum spanning trees. It relies on queues (Module 5), recursion (Module 6) and heaps (Module 10).`,
+  objectives: [
+    "Model problems as graphs and choose an adjacency list, matrix or edge list",
+    "Apply BFS for unweighted shortest paths and DFS for components, cycles and exhaustive search",
+    "Compute weighted shortest paths with Dijkstra and Bellman-Ford and know when each applies",
+    "Order dependencies and detect cycles with topological sort",
+    "Track connectivity with union-find and build minimum spanning trees with Kruskal and Prim",
+  ],
+  lessons: [graphRepresentationAndTraversal, shortestPathsAndTopologicalSort, unionFindAndMinimumSpanningTrees],
+  quiz: [
+    {
+      id: "m11-q1",
+      format: "single",
+      category: "scenario",
+      difficulty: "easy",
+      prompt: "A social app shows \"degrees of separation\" between two users (fewest friendship hops). Which algorithm fits?",
+      options: ["DFS", "BFS", "Dijkstra", "Kruskal"],
+      answer: 1,
+      optionNotes: ["DFS finds a path, not the shortest one.", null, "Works, but every edge has the same weight, so BFS is simpler and faster.", "Kruskal builds a spanning tree, not a path."],
+      explanation: "In an unweighted graph BFS visits vertices in order of hop distance, so the first time it reaches the target is the shortest path.",
+    },
+    {
+      id: "m11-q2",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "What is the time complexity of BFS or DFS on a graph stored as an adjacency list?",
+      options: ["O(V)", "O(E)", "O(V + E)", "O(V²)"],
+      answer: 2,
+      explanation: "Every vertex is processed once and every adjacency list is scanned once. With an adjacency matrix it would be O(V²).",
+    },
+    {
+      id: "m11-q3",
+      format: "boolean",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Dijkstra's algorithm returns correct shortest paths even when some edge weights are negative, as long as there is no negative cycle.",
+      answer: false,
+      explanation: "Dijkstra finalises a vertex when it is popped; a later negative edge could make it cheaper. Use Bellman-Ford (or DAG relaxation) for negative weights.",
+    },
+    {
+      id: "m11-q4",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A monorepo tool must decide the build order of packages from their dependency declarations and report circular dependencies. Which algorithm?",
+      options: ["Prim's algorithm", "Topological sort (Kahn's algorithm)", "Union-find", "Bellman-Ford"],
+      answer: 1,
+      optionNotes: ["MSTs ignore direction and ordering.", null, "Union-find tracks undirected connectivity, not order.", "Shortest paths are not the question."],
+      explanation: "Kahn's algorithm outputs a valid order for a DAG, and an output shorter than the number of packages proves a cycle.",
+    },
+    {
+      id: "m11-q5",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which tasks can union-find solve efficiently? (Select all that apply)",
+      options: [
+        "Counting connected components as edges are added one by one",
+        "Detecting the edge that creates a cycle in an undirected graph",
+        "Finding the shortest path between two vertices",
+        "Selecting edges in Kruskal's algorithm",
+        "Detecting a cycle in a directed graph",
+      ],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "Union-find records membership, not paths.", null, "Direction matters; use three-colour DFS or Kahn's algorithm."],
+      explanation: "Union-find answers undirected connectivity questions under edge additions in near-constant time.",
+    },
+    {
+      id: "m11-q6",
+      format: "single",
+      category: "output",
+      difficulty: "hard",
+      prompt: "Kruskal's algorithm runs on edges A-B 4, A-C 1, B-C 2, B-D 5, C-D 8. What is the MST's total weight?",
+      options: ["7", "8", "11", "15"],
+      answer: 1,
+      explanation: "Take A-C (1), then B-C (2). A-B (4) would close a cycle, so skip it. Take B-D (5). Three edges for four vertices: 1 + 2 + 5 = 8.",
+    },
+  ],
+  assignment: {
+    title: "City transit planner",
+    brief: "Build a small library that models a city's transit network and answers planning questions. Stations are vertices; lines are weighted, possibly one-way edges. Use the right algorithm for each question and document its complexity.",
+    requirements: [
+      "Load stations and connections from an edge list into an adjacency list keyed by integer ids, with a name ↔ id mapping",
+      "`fewestStops(a, b)` returns the route with the fewest stops using BFS, with path reconstruction",
+      "`fastestRoute(a, b)` returns the minimum-time route and its duration using Dijkstra with a binary heap you write yourself",
+      "`isolatedGroups()` returns groups of stations that cannot reach each other, using union-find over undirected connections",
+      "`cheapestBackboneNetwork()` returns the minimum set of tracks (Kruskal) that keeps every station connected, or reports that the network is disconnected",
+      "`maintenanceOrder(tasks)` orders dependent maintenance tasks with Kahn's algorithm and reports any cycle",
+    ],
+    acceptanceCriteria: [
+      "Each public method has a comment stating its time and space complexity",
+      "Tests cover unreachable stations, one-way lines, ties, a disconnected network and a dependency cycle",
+      "A generated network of 50,000 stations and 200,000 connections answers `fastestRoute` in under 200 ms in Node.js 24",
+      "No recursion is used for traversals that could exceed 10,000 levels deep",
+    ],
+    stretchGoals: [
+      "Add A* search with a straight-line-distance heuristic and compare explored-vertex counts with Dijkstra",
+      "Support closing a station temporarily and recompute only what is affected",
+    ],
+  },
+  summary: [
+    "Store sparse graphs as adjacency lists; BFS and DFS both run in O(V + E).",
+    "BFS gives shortest paths in unweighted graphs; DFS handles components, cycle detection and exhaustive search.",
+    "Dijkstra (non-negative weights, O((V + E) log V)) and Bellman-Ford (negative weights, O(V · E)) cover weighted shortest paths.",
+    "Topological sort orders DAGs and detects cycles; it underpins build systems and package managers.",
+    "Union-find answers incremental connectivity in O(α(n)); Kruskal and Prim build minimum spanning trees using the cut property.",
+  ],
+};
+
+export default graphs;

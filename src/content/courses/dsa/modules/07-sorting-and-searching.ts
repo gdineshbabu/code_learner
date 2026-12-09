@@ -1,0 +1,115 @@
+import type { Module } from "@/types/content";
+import sortingAlgorithms from "../lessons/sorting-and-searching/sorting-algorithms";
+import binarySearch from "../lessons/sorting-and-searching/binary-search";
+
+const sortingAndSearching: Module = {
+  slug: "sorting-and-searching",
+  title: "Sorting and Searching",
+  level: "intermediate",
+  introduction: `Sorting is the most common preprocessing step in algorithms: once data is ordered, duplicates sit next to each other, ranges become contiguous, and lookups drop from O(n) to O(log n) with binary search. This module builds the classic sorts (insertion, merge, quick, counting) from the recursion and divide-and-conquer ideas of the previous module, explains stability and how JavaScript's built-in TimSort behaves, and then turns binary search into a general tool: bounds, rotated arrays, matrices and binary search on the answer.`,
+  objectives: [
+    "Implement and compare insertion, merge, quick and counting sort, including their worst cases and memory use",
+    "Use Array.prototype.sort and toSorted correctly with numeric and multi-key comparators",
+    "Find the k-th smallest or largest element in expected linear time with quickselect",
+    "Write binary search, lower bound and upper bound from a loop invariant without off-by-one errors",
+    "Recognise monotonic predicates and solve optimisation problems with binary search on the answer",
+  ],
+  lessons: [sortingAlgorithms, binarySearch],
+  quiz: [
+    {
+      id: "m07-q1",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Which sorting algorithm guarantees O(n log n) in the worst case and is stable?",
+      options: ["Quick sort", "Merge sort", "Selection sort", "Heap sort"],
+      answer: 1,
+      optionNotes: ["Worst case O(n²) and not stable.", null, "O(n²) and not stable.", "O(n log n) worst case but not stable."],
+      explanation: "Merge sort is Θ(n log n) on every input and stable because ties are taken from the left half during merging.",
+    },
+    {
+      id: "m07-q2",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "You receive 10,000 records that are already sorted except for about 20 recently appended entries at the end. Which approach does the least work?",
+      options: ["Quick sort with the first element as pivot", "Insertion sort or the built-in TimSort", "Selection sort", "Radix sort on string keys"],
+      answer: 1,
+      explanation: "Insertion sort runs in O(n + inversions), and TimSort detects the long sorted run and merges the short tail. A fixed first-element pivot would make quick sort quadratic on this nearly sorted input.",
+    },
+    {
+      id: "m07-q3",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Binary search can be applied to any array, sorted or not, as long as you only need to know whether an element exists.",
+      answer: false,
+      explanation: "Binary search relies on order (or a monotonic predicate) to discard half the range. On unsorted data use a linear scan or a Set.",
+    },
+    {
+      id: "m07-q4",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "What does this print?",
+      code: { language: "javascript", code: `const a = [3, 1, 2];\nconst b = a.toSorted();\nb.push(4);\nconsole.log(a.join(""), b.join(""));` },
+      options: ["123 1234", "312 1234", "1234 1234", "312 3124"],
+      answer: 1,
+      explanation: "`toSorted` returns a new sorted array and leaves `a` untouched; pushing to `b` does not affect `a`.",
+    },
+    {
+      id: "m07-q5",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "In a sorted array, the number of occurrences of x equals upperBound(x) minus ____(x). (one word, camelCase)",
+      accepted: ["lowerBound", "lower bound", "lower_bound"],
+      explanation: "lowerBound is the first index ≥ x and upperBound is the first index > x, so the elements equal to x occupy exactly [lowerBound, upperBound).",
+    },
+    {
+      id: "m07-q6",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which statements are true? (Select all that apply)",
+      options: [
+        "Counting sort can beat O(n log n) because it never compares elements",
+        "Quickselect finds the median in expected O(n) time",
+        "A random pivot makes quick sort's worst case O(n log n)",
+        "Binary search on the answer needs a predicate that flips from false to true at most once",
+      ],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "A random pivot makes the *expected* time O(n log n) on every input; the worst case is still O(n²), just extremely unlikely.", null],
+      explanation: "Randomisation changes expected behaviour, not the worst case. Guaranteed O(n log n) requires merge sort, heap sort or introsort's heap-sort fallback.",
+    },
+  ],
+  assignment: {
+    title: "Sorting and search toolkit with benchmarks",
+    brief: "Build a small library `sortkit.js` with insertion sort, merge sort, randomized quick sort with three-way partitioning, counting sort, quickselect, lowerBound and upperBound. Write a test file that checks every function against the built-in `toSorted` on random, sorted, reversed and duplicate-heavy inputs, and a benchmark that counts comparisons (not milliseconds) as n grows.",
+    requirements: [
+      "Every sort accepts an optional comparator `(a, b) => number` (except counting sort, which accepts a max key) and returns a new array",
+      "Quick sort uses a random pivot and three-way partitioning; merge sort is stable",
+      "lowerBound/upperBound use the half-open template and are tested on empty arrays, absent targets and duplicates",
+      "A benchmark prints comparison counts for n = 1,000, 10,000 and 100,000 on random, sorted and all-equal inputs",
+    ],
+    acceptanceCriteria: [
+      "All sorts produce output identical to `toSorted(cmp)` for 1,000 random test arrays",
+      "Stability is verified: sorting records by one key preserves the prior order of equal keys for merge and insertion sort",
+      "Benchmark counts show quadratic growth for insertion sort on reversed input and near n log n growth for merge and quick sort",
+      "quickselect(arr, k) equals toSorted(arr)[k] for every k on randomised tests",
+    ],
+    stretchGoals: [
+      "Implement LSD radix sort for non-negative 32-bit integers (base 256) and compare it with the built-in sort",
+      "Add a galloping (exponential) search and measure how many reads it saves when the target is near the start",
+    ],
+  },
+  summary: [
+    "Comparison sorts are bounded below by Ω(n log n); counting and radix sort escape the bound for small integer keys.",
+    "Insertion sort is best for tiny or nearly sorted data; merge sort is stable with guaranteed O(n log n); quick sort is fastest in practice with good pivots.",
+    "JavaScript's sort is a stable TimSort in V8: pass a numeric comparator, and use toSorted to avoid mutating shared arrays.",
+    "Quickselect finds order statistics in expected O(n) by recursing into one side of a partition.",
+    "Binary search is a boundary search over a monotonic predicate: master lower/upper bound and you can search arrays, matrices, rotated arrays and answer ranges.",
+  ],
+};
+
+export default sortingAndSearching;

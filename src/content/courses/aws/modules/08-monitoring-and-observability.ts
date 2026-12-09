@@ -1,0 +1,111 @@
+import type { Module } from "@/types/content";
+import amazonCloudWatch from "../lessons/monitoring-and-observability/amazon-cloudwatch";
+import cloudTrailAndXRay from "../lessons/monitoring-and-observability/cloudtrail-and-x-ray";
+
+const monitoringAndObservability: Module = {
+  slug: "monitoring-and-observability",
+  title: "Monitoring and Observability: CloudWatch, CloudTrail and X-Ray",
+  level: "intermediate",
+  introduction: "Running workloads in the cloud means you cannot walk up to a server and look at it: everything you know about your system comes from telemetry. This module covers the three AWS-native pillars. Amazon CloudWatch collects metrics and logs, evaluates alarms and draws dashboards, telling you *that* something is wrong. AWS CloudTrail records every AWS API call, telling you *who changed what*. AWS X-Ray, increasingly fed by OpenTelemetry, follows individual requests across services, telling you *where* the time and errors are. All examples are simulations: no AWS account is needed.",
+  objectives: [
+    "Design CloudWatch metrics, percentile-based alarms with M-of-N evaluation, composite alarms and service dashboards",
+    "Publish custom metrics with the Embedded Metric Format and manage log groups, retention, Logs Insights and log routing",
+    "Build an organization-wide, tamper-evident CloudTrail audit trail and use it to investigate incidents",
+    "Trace requests across services with X-Ray and OpenTelemetry, including sampling and context propagation",
+    "Correlate metrics, logs, audit events and traces during an incident",
+  ],
+  lessons: [amazonCloudWatch, cloudTrailAndXRay],
+  quiz: [
+    {
+      id: "m08-which-tool",
+      format: "single",
+      category: "scenario",
+      difficulty: "easy",
+      prompt: "A production DynamoDB table's provisioned capacity was lowered yesterday and nobody admits doing it. Which service answers who did it?",
+      options: ["CloudWatch metrics", "AWS CloudTrail", "AWS X-Ray", "CloudWatch dashboards"],
+      answer: 1,
+      optionNotes: ["Metrics show the capacity change, not who made it.", null, "X-Ray traces application requests, not control-plane API calls.", "Dashboards only visualise metrics."],
+      explanation: "`UpdateTable` is a management API call recorded by CloudTrail with the caller's identity, source IP and parameters.",
+    },
+    {
+      id: "m08-p99",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "To alarm on user-facing latency, the Average statistic is usually a better choice than p99.",
+      answer: false,
+      explanation: "Averages hide the slow tail. Percentiles such as p99 or p90 reflect what the slowest users experience.",
+    },
+    {
+      id: "m08-alarm-noise",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "On-call is paged 30 times a night by short CPU spikes and duplicate alarms for the same incident. Which changes reduce noise without hiding real outages? (Select all that apply)",
+      options: ["Use DatapointsToAlarm (M of N), e.g. 3 of 5", "Page from a composite alarm that combines error rate and latency", "Delete all alarms and rely on dashboards", "Route low-level resource alarms to a ticket queue instead of paging"],
+      answers: [0, 1, 3],
+      explanation: "M-of-N filters spikes, composite alarms deduplicate symptoms into one page, and routing cause-level alarms to tickets keeps paging for customer impact. Removing alarms hides real outages.",
+    },
+    {
+      id: "m08-logs-cost",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "A team's CloudWatch Logs bill grows every month even though traffic is flat. What is the most likely cause?",
+      options: ["Logs Insights queries are cached", "Log groups use the default 'never expire' retention", "Metric filters double the storage", "Alarms store copies of log events"],
+      answer: 1,
+      explanation: "Without retention, stored log volume (and storage cost) grows forever. Set retention per log group.",
+    },
+    {
+      id: "m08-trace-break",
+      format: "single",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "Traces of an order flow stop at the SQS producer; the consumer's work shows up as separate, unrelated traces. Why?",
+      options: ["SQS is not supported by X-Ray", "Trace context is not carried in the message attributes and extracted by the consumer", "The sampling rule's reservoir is too small", "CloudTrail data events are disabled for SQS"],
+      answer: 1,
+      explanation: "Queues do not forward HTTP headers. The producer must inject trace context (e.g. the `AWSTraceHeader` system attribute or OTel propagation) and the consumer must extract it to continue or link the trace.",
+    },
+    {
+      id: "m08-integrity",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Which AWS CLI subcommand of `aws cloudtrail` checks digest files to verify that log files were not modified or deleted?",
+      accepted: ["validate-logs", "aws cloudtrail validate-logs"],
+      explanation: "`aws cloudtrail validate-logs --trail-arn ... --start-time ...` verifies digest signatures and log file hashes.",
+    },
+  ],
+  assignment: {
+    title: "Observability and audit runbook for an online store",
+    brief: "An online store runs an ALB, an ECS Fargate API, a Lambda order processor fed by SQS, and Aurora PostgreSQL in two AWS accounts. Write an observability design and a simulated incident investigation, using the concepts and JavaScript simulations from this module.",
+    requirements: [
+      "A service dashboard spec listing golden-signal metrics (namespace, metric, statistic, dimensions) for each component",
+      "At least four alarms with period, M of N, threshold, TreatMissingData and actions, plus one composite alarm for paging",
+      "A logging plan: structured JSON fields, correlation/trace ID, retention per log group, one metric filter and one Logs Insights query",
+      "An organization CloudTrail design with integrity validation, protected storage and scoped data events",
+      "A tracing plan using OpenTelemetry (ADOT or Application Signals) with sampling rules and SQS context propagation",
+      "A JavaScript simulation that replays a 30-minute error series through your alarm configuration and prints state changes",
+    ],
+    acceptanceCriteria: [
+      "Latency alarms use percentiles and every alarm has an explicit missing-data policy with a justification",
+      "No metric uses a high-cardinality dimension such as user ID or order ID",
+      "Trail logs are stored in a separate account and cannot be deleted by workload administrators",
+      "The simulation output shows when the paging alarm enters and leaves ALARM",
+      "The runbook explains how to go from an alarm to example traces, to logs, and to the CloudTrail event of a recent change",
+    ],
+    stretchGoals: [
+      "Define an SLO (e.g. 99.9% of checkout requests under 800 ms) and compute the error budget burn rate from simulated data",
+      "Add an anomaly detection alarm for order volume and explain why a static threshold fails on weekends",
+    ],
+  },
+  summary: [
+    "CloudWatch metrics are identified by namespace, name and dimensions; use percentiles for latency and keep dimensions low-cardinality.",
+    "Alarms evaluate M out of N datapoints with an explicit missing-data policy; composite alarms and anomaly detection reduce noise.",
+    "CloudWatch Logs needs explicit retention; Logs Insights queries, metric filters alarm on and subscription filters stream log data; EMF turns logs into metrics.",
+    "CloudTrail records every AWS API call; use a multi-Region organization trail with integrity validation in a protected log archive account, plus scoped data events.",
+    "X-Ray assembles distributed traces from segments sharing a propagated trace ID; new instrumentation should use OpenTelemetry (ADOT, Application Signals).",
+  ],
+};
+
+export default monitoringAndObservability;

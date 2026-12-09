@@ -1,0 +1,122 @@
+import type { Module } from "@/types/content";
+import typeHintsFundamentals from "../lessons/type-hints/type-hints-fundamentals";
+import genericsAndAdvancedTyping from "../lessons/type-hints/generics-and-advanced-typing";
+
+const typeHints: Module = {
+  slug: "type-hints",
+  title: "Type Hints and Static Checking",
+  level: "intermediate",
+  introduction: "Python stays dynamically typed at runtime, but almost every serious Python codebase is now annotated and checked statically. This module teaches modern Python 3.13 typing: annotations and how the interpreter stores them, unions, `Literal`, `Final`, aliases with the `type` statement, and running mypy and pyright in strict mode. It then moves to generics with PEP 695 syntax, `TypedDict`, overloads, `Self`, `ParamSpec`, `TypeIs`, `@override` and `@deprecated`, and closes the gap between static types and real data with Pydantic v2 runtime validation. Protocols were introduced in module 05 and are used here as bounds.",
+  objectives: [
+    "Annotate functions, classes and data with modern syntax and explain why annotations are not enforced at runtime",
+    "Run mypy or pyright, interpret their errors and adopt strict checking gradually in an existing project",
+    "Write generic functions, classes and decorators that preserve precise types",
+    "Describe dict-shaped and JSON data with TypedDict and validate untrusted input with Pydantic v2",
+    "Use overloads, Self, NewType, TypeIs, @override and @deprecated to design APIs that are hard to misuse",
+  ],
+  lessons: [typeHintsFundamentals, genericsAndAdvancedTyping],
+  quiz: [
+    {
+      id: "m7-enforced",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "In Python 3.13, calling `def f(x: int) -> int` with a string raises `TypeError` before the body runs.",
+      answer: false,
+      explanation: "Annotations are stored in `__annotations__` and ignored by the interpreter. Only static checkers (or libraries such as Pydantic) act on them.",
+    },
+    {
+      id: "m7-modern-syntax",
+      format: "single",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Which annotation is the modern (3.10+) way to say \"a list of strings, or None\"?",
+      options: ["`Optional[List[str]]`", "`list[str] | None`", "`list[str] or None`", "`List[str?]`"],
+      answer: 1,
+      explanation: "Built-in generics (`list[str]`) plus the `|` union operator. `Optional[List[str]]` means the same but uses deprecated aliases; `or` is a boolean operator, not a type union.",
+    },
+    {
+      id: "m7-sequence-param",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "mypy rejects `report(counts)` where `counts: list[int]` and `def report(values: list[float]) -> None` only reads `values`. What is the best fix?",
+      options: ["Change the parameter to `Sequence[float]`", "Cast `counts` with `typing.cast`", "Add `# type: ignore`", "Change `counts` to `list[Any]`"],
+      answer: 0,
+      explanation: "`list` is invariant, but read-only `Sequence` is covariant, so `Sequence[float]` accepts a `list[int]` and documents that the function does not mutate its input.",
+    },
+    {
+      id: "m7-generic-decorator",
+      format: "text",
+      category: "completion",
+      difficulty: "hard",
+      prompt: "Fill the gap so the decorator preserves the wrapped function's parameters: `def traced[____, R](fn: Callable[P, R]) -> Callable[P, R]:`",
+      accepted: ["**P"],
+      explanation: "`**P` declares a ParamSpec in PEP 695 syntax; `P.args` and `P.kwargs` then annotate the wrapper's `*args` and `**kwargs`.",
+    },
+    {
+      id: "m7-boundary",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Your service receives webhook JSON from a third party and passes it through several layers. Where and how should you enforce its shape?",
+      options: [
+        "Annotate the parsed dict as a TypedDict at the entry point and trust it",
+        "Validate once at the entry point with a Pydantic model, then pass the model inward",
+        "Re-check every field with isinstance in every layer",
+        "Rely on mypy strict mode",
+      ],
+      answer: 1,
+      explanation: "Static types cannot check external data. Validating once at the boundary turns untrusted input into a typed object; inner layers then rely on the checker instead of repeating runtime checks.",
+      optionNotes: ["A TypedDict annotation is a promise to the checker, not a runtime check.", null, "Duplicated checks are noisy and still miss cases.", "mypy never sees the runtime payload."],
+    },
+    {
+      id: "m7-runtime-effects",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which statements are true? (Select all that apply)",
+      options: [
+        "`TypedDict` instances are plain dicts at runtime",
+        "`TypeIs` narrows both the True and False branches",
+        "`Any` and `object` are interchangeable for the checker",
+        "A `types-requests` package supplies stubs for a library without inline types",
+      ],
+      answers: [0, 1, 3],
+      explanation: "`Any` disables checking while `object` only allows universal operations, so they are not interchangeable. The other three statements are accurate.",
+    },
+  ],
+  assignment: {
+    title: "Type and validate a small orders service",
+    brief: "Take an untyped orders module (functions to load orders from JSON, compute totals, apply discounts, and look up customers) and make it fully typed and validated. Incoming JSON must be validated with Pydantic; internal code must pass `mypy --strict` (or pyright strict) with no `Any` and no unexplained ignores.",
+    requirements: [
+      "A `pyproject.toml` with mypy (or pyright) configured for strict mode on the package",
+      "Pydantic v2 models `OrderIn` and `LineItem` with `Field` constraints (positive quantities, non-negative prices in cents) and one `field_validator`",
+      "`NewType` ids `OrderId` and `CustomerId` used throughout so they cannot be mixed",
+      "A generic `Repository[K, M: BaseModel]` class with `add`, `get` (returning `M | None`) and `list_all`",
+      "A `Literal` type alias (with the `type` statement) for order status and a `@deprecated` legacy function that forwards to its replacement",
+      "A `ParamSpec`-typed `@timed` decorator applied to at least two functions",
+    ],
+    acceptanceCriteria: [
+      "`uv run mypy --strict src/` (or pyright in strict mode) reports zero errors",
+      "Invalid JSON input produces a `ValidationError` with every problem listed, and the service returns a clear error instead of crashing",
+      "Passing a `CustomerId` where an `OrderId` is expected is reported by the checker",
+      "Calling the deprecated function emits a `DeprecationWarning` at runtime and is flagged by the checker",
+      "`reveal_type` on `repo.get(...)` shows the specific model type, not `BaseModel` or `Any`",
+    ],
+    stretchGoals: [
+      "Generate the JSON Schema for `OrderIn` with `model_json_schema()` and commit it as an API contract",
+      "Add a `TypeIs` helper that narrows a union of order event dicts and use it in a `match`-free dispatcher",
+      "Run both mypy and pyright in CI and resolve any disagreements between them",
+    ],
+  },
+  summary: [
+    "Annotations are metadata stored in `__annotations__`; checkers, editors and libraries give them meaning, and Python 3.14 makes their evaluation lazy.",
+    "Modern syntax: `list[int]`, `X | None`, `collections.abc` parameter types, `Literal`, `Final`, `ClassVar` and the `type` alias statement.",
+    "mypy and pyright catch errors before runtime; adopt strict mode gradually and get third-party types from `py.typed` packages or `types-*` stubs.",
+    "Generics with PEP 695 syntax, TypedDict, overloads, Self, ParamSpec, NewType, TypeIs, @override and @deprecated describe real APIs precisely.",
+    "Static types never validate external data: Pydantic v2 validates at the boundary and hands typed objects to the rest of the program.",
+  ],
+};
+
+export default typeHints;

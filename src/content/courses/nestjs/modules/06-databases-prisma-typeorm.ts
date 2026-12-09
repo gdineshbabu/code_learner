@@ -1,0 +1,107 @@
+import type { Module } from "@/types/content";
+import prismaPostgresql from "../lessons/databases-prisma-typeorm/prisma-postgresql";
+import transactionsMigrationsTypeorm from "../lessons/databases-prisma-typeorm/transactions-migrations-typeorm";
+
+const mod: Module = {
+  slug: "databases-prisma-typeorm",
+  title: "Databases: PostgreSQL with Prisma and TypeORM",
+  level: "advanced",
+  introduction: "Almost every Nest API is a layer over a relational database. This module connects NestJS 11 to PostgreSQL 17: first with Prisma (a lifecycle-aware PrismaService, relations, include/select, N+1 avoidance, pooling and error mapping), then with the patterns that keep data correct as the system grows: repositories behind injection tokens, transactions and isolation levels, retries on serialization failures, migrations that are safe for rolling deploys, and TypeORM as the decorator-based alternative.",
+  objectives: [
+    "Integrate PostgreSQL through Prisma with a shared PrismaService and correct connection pooling",
+    "Model one-to-many and many-to-many relations and load them without N+1 queries",
+    "Hide data access behind repositories and keep multi-step writes atomic with transactions",
+    "Evolve the schema with Prisma Migrate or TypeORM migrations without downtime",
+    "Choose between Prisma and TypeORM for a given service",
+  ],
+  lessons: [prismaPostgresql, transactionsMigrationsTypeorm],
+  quiz: [
+    {
+      id: "m06-prisma-instances",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "How many `PrismaClient` instances should a typical Nest API process create?",
+      options: ["One per request", "One per service class", "One, shared through a global PrismaModule", "One per database table"],
+      answer: 2,
+      optionNotes: ["Each client opens its own pool; per-request clients exhaust `max_connections`.", "Still multiplies pools.", null, "Clients are not per table."],
+      explanation: "A single `PrismaService` provider (a singleton) owns one connection pool for the whole process.",
+    },
+    {
+      id: "m06-n-plus-one",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "An endpoint lists 50 orders and then calls `prisma.customer.findUnique` for each order's customer. How many queries run, and what is the fix?",
+      options: ["1; nothing to fix", "51; use `include: { customer: true }` (or `select`) in the list query", "50; add an index", "2; Prisma batches automatically in every case"],
+      answer: 1,
+      optionNotes: ["Each loop iteration is its own query.", null, "An index makes each query faster but there are still 51 round trips.", "Prisma's dataloader only batches `findUnique` calls issued in the same tick; awaiting in a loop defeats it."],
+      explanation: "Loading relations in a loop is the N+1 pattern; ask for the relation in the list query so Prisma loads it in one or two queries.",
+    },
+    {
+      id: "m06-outer-client",
+      format: "boolean",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "Inside `prisma.$transaction(async (tx) => { ... })`, a write made with `this.prisma` instead of `tx` is still rolled back if the callback throws.",
+      answer: false,
+      explanation: "Only queries issued through `tx` run on the transaction's connection. The outer client uses another connection and commits independently.",
+    },
+    {
+      id: "m06-unique",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Two requests register the same e-mail at the same moment. What reliably prevents duplicates?",
+      options: ["Check `findUnique` first, then `create`", "A unique constraint, mapping Prisma `P2002` to 409 Conflict", "A `ValidationPipe` rule", "Serialising requests with a mutex in the Nest process"],
+      answer: 1,
+      optionNotes: ["Both checks can pass before either insert.", null, "Validation cannot see other requests.", "Does not work across replicas."],
+      explanation: "Only the database can enforce uniqueness across concurrent requests and instances.",
+    },
+    {
+      id: "m06-migrations",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which practices make schema changes safe in production? (Select all that apply)",
+      options: ["Run `prisma migrate deploy` once per release in the pipeline", "Use TypeORM `synchronize: true` so the schema always matches", "Split breaking changes into expand and contract releases", "Edit an already-applied migration to fix a typo"],
+      answers: [0, 2],
+      optionNotes: [null, "Can drop columns and data on boot.", null, "Changes the checksum and causes drift; write a new migration instead."],
+      explanation: "Committed, reviewed migrations applied once per release, plus backwards-compatible steps, keep rolling deploys and rollbacks safe.",
+    },
+  ],
+  assignment: {
+    title: "Catalog and orders persistence layer",
+    brief: "Build the persistence layer for a small shop API in NestJS 11 with PostgreSQL 17 and Prisma: customers, products, categories (many-to-many), orders and order items. Expose list and detail endpoints and an order placement endpoint that is atomic and safe under concurrency. Provide a docker-compose file for PostgreSQL and a migration history that recreates the schema from scratch.",
+    requirements: [
+      "A global `PrismaModule` exporting `PrismaService` with `onModuleInit` / `onModuleDestroy` hooks and a configured pool size",
+      "Prisma models with 1-n (customer → orders, order → items) and n-m (products ↔ categories, explicit join model) relations",
+      "`GET /orders?cursor=` returns orders with customer and items using `select`, in at most 3 queries regardless of page size",
+      "`POST /orders` runs in one interactive transaction: conditional stock decrement per item, prices read from the database, order + items created; `P2034` retried up to 3 times",
+      "An `OrdersRepository` abstract class with a Prisma implementation and an in-memory implementation used by unit tests",
+      "Prisma errors mapped to HTTP: `P2002` → 409, `P2025` → 404",
+      "At least three committed migrations, one of them an expand step created with `--create-only` and edited by hand",
+    ],
+    acceptanceCriteria: [
+      "`npx prisma migrate reset` followed by the seed script recreates a working database",
+      "Ordering more units than in stock returns 409 and leaves stock and orders unchanged",
+      "10 concurrent orders for a product with stock 3 create exactly 3 orders",
+      "Query logging shows a constant number of queries for `GET /orders` with 10 and with 50 results",
+      "Unit tests for `OrdersService` run without a database",
+    ],
+    stretchGoals: [
+      "Implement the same `OrdersRepository` with TypeORM and run the service against both",
+      "Use `@nestjs-cls/transactional` instead of passing `tx` explicitly",
+      "Add a partial index for active orders and show the query plan before and after",
+    ],
+  },
+  summary: [
+    "One `PrismaService` per process owns the pool; size it so all replicas fit within `max_connections`, or put PgBouncer in front.",
+    "Load relations with `include`/`select` in the original query to avoid N+1, and never return whole rows to clients.",
+    "Repositories behind abstract-class tokens isolate ORM details and make services unit-testable.",
+    "Use nested writes, conditional updates and short interactive transactions; retry the whole transaction on serialization failures.",
+    "Migrations are committed, reviewed and applied once per release; breaking changes use expand and contract. TypeORM is a sound alternative with `synchronize: false`.",
+  ],
+};
+
+export default mod;

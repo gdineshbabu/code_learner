@@ -1,0 +1,115 @@
+import type { Module } from "@/types/content";
+import proxy from "../lessons/proxy-authentication-security/proxy";
+import authenticationSessionsCookies from "../lessons/proxy-authentication-security/authentication-sessions-cookies";
+import authorizationAndDataSecurity from "../lessons/proxy-authentication-security/authorization-and-data-security";
+
+const proxyAuthSecurity: Module = {
+  slug: "proxy-authentication-security",
+  title: "Proxy, Authentication, Authorization and Data Security",
+  level: "advanced",
+  introduction: `This module builds the security architecture of a Next.js application from the outside in. **Proxy** (\`proxy.ts\`, called Middleware before Next.js 16) intercepts requests before routing for redirects, rewrites and headers. **Authentication** establishes who the user is and keeps them signed in with secure cookie sessions. **Authorization** and the **Data Access Layer** decide what each user may read and change, right next to the database, and keep sensitive data from crossing into client bundles. The recurring theme: fast optimistic checks at the edge for UX, authoritative checks next to the data for security.`,
+  objectives: [
+    "Write Proxy functions with precise matchers and choose between redirect, rewrite and header forwarding",
+    "Implement login, logout and session refresh with Server Actions and the async cookies() API",
+    "Choose between stateless and database sessions and configure secure cookie attributes",
+    "Build a server-only Data Access Layer with cached session verification, policies and DTOs",
+    "Integrate a database safely in development and serverless production environments",
+  ],
+  lessons: [proxy, authenticationSessionsCookies, authorizationAndDataSecurity],
+  quiz: [
+    {
+      id: "m8-layers",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which layer should be the authoritative place for 'user may read invoice 42'?",
+      options: ["`proxy.ts`", "The root layout", "The Data Access Layer function that loads the invoice", "The Client Component that renders the invoice"],
+      answer: 2,
+      optionNotes: ["Proxy is for optimistic checks and can be bypassed.", "Layouts don't re-run on navigation and don't gate child rendering.", null, "Client code can be bypassed entirely."],
+      explanation: "Authorization belongs next to the data so every entry point (pages, actions, route handlers) inherits it.",
+    },
+    {
+      id: "m8-rename",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "In Next.js 16, `middleware.ts` is deprecated in favour of `proxy.ts`, which always runs on the Node.js runtime.",
+      answer: true,
+      explanation: "The rename clarifies its network-proxy role; the codemod `middleware-to-proxy` migrates files. Edge users can keep the deprecated `middleware.ts` for now.",
+    },
+    {
+      id: "m8-cookie-write",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "A login page sets the session cookie in its Server Component after checking a query token. Users are never logged in. Why?",
+      options: ["Cookies must be set from Client Components", "Server Components can't set cookies during render; use a Server Action or Route Handler", "The cookie needs `Domain` set", "`cookies()` only works in Proxy"],
+      answer: 1,
+      optionNotes: ["Client code can't set HttpOnly cookies.", null, "Domain is unrelated to whether the cookie is written.", "`cookies()` works in Server Components (read), actions and Route Handlers."],
+      explanation: "Setting cookies requires control of response headers, which rendering doesn't have.",
+    },
+    {
+      id: "m8-matcher",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "After adding an auth redirect in `proxy.ts`, the login page loads without CSS. What's the most likely cause?",
+      options: ["The CSS file is too large", "There is no matcher, so `_next/static` requests are redirected to /login", "Proxy disables Tailwind", "The session cookie is HttpOnly"],
+      answer: 1,
+      optionNotes: ["Size is unrelated.", null, "Proxy has no effect on CSS tooling.", "HttpOnly doesn't affect asset loading."],
+      explanation: "Without a matcher Proxy runs for static assets too; exclude `_next/static`, `_next/image` and public files.",
+    },
+    {
+      id: "m8-dto",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "Which practices prevent a user's password hash from reaching the browser? (Select all that apply)",
+      options: ["Selecting only needed fields in DAL queries (DTOs)", "Passing the full user row to a Client Component but not rendering the hash", "Marking the DAL module with `import 'server-only'`", "Tainting the user object with `experimental_taintObjectReference`"],
+      answers: [0, 2, 3],
+      optionNotes: [null, "Unrendered props are still serialised into the RSC payload.", null, null],
+      explanation: "DTOs remove the field, `server-only` keeps DAL code out of client bundles, and taint adds a runtime guard against passing the object to the client.",
+    },
+    {
+      id: "m8-session",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Which cookie attribute stops JavaScript from reading a session cookie?",
+      accepted: ["HttpOnly", "httpOnly", "http-only"],
+      explanation: "`HttpOnly` cookies are not exposed to `document.cookie`, limiting XSS impact.",
+    },
+  ],
+  assignment: {
+    title: "Secure a multi-user notes application end to end",
+    brief: "Add authentication, authorization and request-level routing to a notes app where users belong to workspaces. Implement it in layers: Proxy for optimistic redirects, cookie sessions for authentication, and a Data Access Layer that enforces permissions and returns DTOs.",
+    requirements: [
+      "Sign-up, login and logout Server Actions with server-side validation, password hashing and generic error messages",
+      "A signed (or database-backed) session cookie with HttpOnly, Secure, SameSite=Lax, Path=/ and an expiry, plus sliding refresh",
+      "`proxy.ts` with a matcher that skips static assets and redirects anonymous users away from `/app/*`",
+      "A `server-only` DAL with a `React.cache`-wrapped `verifySession`, a `can()` policy and DTO-returning functions for notes",
+      "A database client configured for hot reload in development and a pooled connection string for production",
+    ],
+    acceptanceCriteria: [
+      "Visiting `/app` without a session redirects to `/login?from=/app` and static assets still load",
+      "Calling a note's update action for a note in another workspace fails even when sent directly with a valid session",
+      "No password hashes, emails of other users or internal fields appear in the RSC payload (inspect the network response)",
+      "Logging out deletes the cookie and protected pages redirect again",
+      "Unit tests cover the `can()` policy, including deny-by-default for unknown actions",
+    ],
+    stretchGoals: [
+      "Switch to database sessions and add 'log out of all devices'",
+      "Rate-limit login attempts per IP and per account",
+      "Enable `experimental.taint` and taint the session secret and user objects",
+    ],
+  },
+  summary: [
+    "Proxy runs before routing for redirects, rewrites, headers and early responses; it must be fast, matcher-scoped and never the only security check.",
+    "Authentication verifies credentials in Server Actions and stores a session in an HttpOnly, Secure, SameSite cookie via the async `cookies()` API.",
+    "Stateless tokens are cheap but hard to revoke; database sessions trade a lookup for revocation and auditing.",
+    "Authorization belongs in a server-only Data Access Layer with cached session verification, deny-by-default policies and DTOs.",
+    "Database clients stay on the server, use poolers in serverless environments, and migrate through CI with backward-compatible changes.",
+  ],
+};
+
+export default proxyAuthSecurity;

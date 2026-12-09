@@ -1,0 +1,130 @@
+import type { Module } from "@/types/content";
+import scopeAndTheScopeChain from "../lessons/scope-and-execution/scope-and-the-scope-chain";
+import hoistingAndTheTdz from "../lessons/scope-and-execution/hoisting-and-the-tdz";
+import executionContextsAndTheCallStack from "../lessons/scope-and-execution/execution-contexts-and-the-call-stack";
+import memoryStackHeapAndGarbageCollection from "../lessons/scope-and-execution/memory-stack-heap-and-garbage-collection";
+
+const scopeAndExecution: Module = {
+  slug: "scope-and-execution",
+  title: "Scope and Execution Context",
+  level: "intermediate",
+  introduction: `This module opens up the engine's model of a running program. You will learn how names are resolved (global, function, block and lexical scope, and the scope chain), why some variables can be used before their declaration while others throw (hoisting and the Temporal Dead Zone), what the engine builds for every call (execution contexts, their creation and execution phases, and the call stack), and finally where all these values live in memory and how the garbage collector frees them. These ideas are the foundation for closures, \`this\`, asynchronous code and performance work in later modules.`,
+  objectives: [
+    "Predict how any identifier is resolved by walking the lexical scope chain",
+    "Explain hoisting and the Temporal Dead Zone in terms of the creation phase",
+    "Describe execution contexts and trace the execution context stack through nested calls",
+    "Explain stack vs heap, reachability, mark-and-sweep and generational garbage collection",
+    "Recognise and fix scope bugs and memory leaks in real code",
+  ],
+  lessons: [scopeAndTheScopeChain, hoistingAndTheTdz, executionContextsAndTheCallStack, memoryStackHeapAndGarbageCollection],
+  quiz: [
+    {
+      id: "m5-q-chain",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "What does this print?",
+      code: { language: "javascript", code: `let level = "global";\nfunction outer() {\n  let level = "outer";\n  return inner();\n}\nfunction inner() {\n  return level;\n}\nconsole.log(outer());` },
+      options: ["global", "outer", "undefined", "ReferenceError"],
+      answer: 0,
+      optionNotes: [null, "`inner` is defined at the top level; its outer environment is the global scope, regardless of who calls it.", "`level` is initialised in the global scope.", "The name resolves in the global scope."],
+      explanation: "Scope is lexical: `inner`'s outer environment is where it was defined (global), not `outer`'s context, which is merely below it on the call stack.",
+    },
+    {
+      id: "m5-q-tdz",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "What does this print?",
+      code: { language: "javascript", code: `function show() {\n  try {\n    console.log(a, b);\n  } catch (e) {\n    console.log(e.name);\n  }\n  var a = 1;\n  let b = 2;\n}\nshow();` },
+      options: ["1 2", "undefined 2", "undefined undefined", "ReferenceError"],
+      answer: 3,
+      optionNotes: ["No assignment has run yet.", "`b` is in its TDZ, so reading it throws.", "`let` is not initialised to undefined.", null],
+      explanation: "During the creation phase `a` is initialised to `undefined`, but `b` stays uninitialised. Evaluating the arguments reads `b` in its Temporal Dead Zone, so a ReferenceError is thrown and caught.",
+    },
+    {
+      id: "m5-q-phases",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Hoisting happens because the engine creates bindings for a scope's declarations during the creation phase, before any of the scope's statements run.",
+      answer: true,
+      explanation: "Declaration instantiation (the creation phase) creates all bindings first; the execution phase then runs statements and assigns values. Nothing is physically moved.",
+    },
+    {
+      id: "m5-q-stack-depth",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A recursive `walk(node)` visits a linked list of 100,000 nodes and crashes with `RangeError: Maximum call stack size exceeded`. What is the most robust fix?",
+      options: [
+        "Increase the heap size with `--max-old-space-size`",
+        "Rewrite `walk` as a loop with an explicit work list",
+        "Wrap the call in try/catch",
+        "Use `let` instead of `var` inside `walk`",
+      ],
+      answer: 1,
+      optionNotes: ["The heap limit is unrelated to the call stack size.", null, "Catching the error does not let the traversal finish.", "Declaration keywords do not change stack frame usage meaningfully."],
+      explanation: "Each recursive call pushes an execution context; the stack is small and fixed. An explicit work list lives on the heap, which can grow much larger, so iteration handles arbitrarily deep structures.",
+    },
+    {
+      id: "m5-q-gc",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which statements about garbage collection in modern JavaScript engines are true? (Select all that apply)",
+      options: [
+        "Unreachable cycles of objects are collected",
+        "Objects that survive young-generation collections are promoted to the old generation",
+        "You can force deterministic collection with `delete obj`",
+        "Active timers and event listeners can keep objects alive",
+        "WeakMap entries keep their keys alive",
+      ],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "`delete` removes a property; collection still happens whenever the GC decides.", null, "WeakMap keys are held weakly; that is the point of the structure."],
+      explanation: "Tracing collectors free unreachable cycles; generational collectors promote survivors; timers and listeners act as roots. GC timing is never under program control, and WeakMap does not keep keys alive.",
+    },
+    {
+      id: "m5-q-closure-env",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "After a function returns, its execution context is popped, but its environment record can stay alive if an inner function still references it. Name the feature this enables (one word).",
+      accepted: ["closure", "closures"],
+      explanation: "A closure is a function together with the environment it was created in. The inner function's `[[Environment]]` keeps the outer environment reachable after the outer call has finished.",
+    },
+  ],
+  assignment: {
+    title: "Instrumented task runner: scope, contexts and memory in one program",
+    brief: `Build a small in-memory **task runner** module that schedules named tasks, runs them, and reports what it did. The goal is to apply every idea from this module deliberately: correct scoping of state, safe initialisation order, observable execution order, and no memory leaks. Write it as a single JavaScript file you can run with Node.js.`,
+    requirements: [
+      "Expose `createRunner()` that keeps all of its state (task queue, run history) in function scope: no module-level mutable variables, no implicit globals; the file starts with `\"use strict\"` or is an ES module",
+      "Each task is registered with `runner.add(name, fn)`; `runner.runAll()` runs tasks in order and records `enter name (depth N)` / `leave name` entries, also when a task throws (use try/finally)",
+      "Tasks may call `runner.run(otherName)` to run a nested task; the recorded depth must reflect the real nesting",
+      "Run history is bounded: keep only the last 100 entries (drop the oldest)",
+      "`runner.every(name, ms)` schedules repeated runs with `setInterval` and returns a `stop()` function; `runner.dispose()` stops every interval and clears all state",
+      "All configuration constants are declared before any top-level code that reads them (no TDZ errors at load time)",
+    ],
+    acceptanceCriteria: [
+      "Running two runners side by side shows completely independent queues and histories",
+      "A task that throws still produces a matching `leave` entry and later tasks report correct depths",
+      "History never exceeds 100 entries, even after thousands of runs",
+      "After `dispose()`, no interval callbacks run and `process.memoryUsage().heapUsed` stays flat across repeated create/dispose cycles (check over 1,000 cycles)",
+      "You can explain, for one nested run, which execution contexts are on the stack and which environment each task function resolves its variables from",
+    ],
+    stretchGoals: [
+      "Store per-task metadata in a `WeakMap` keyed by the task function",
+      "Take two heap snapshots with `node --inspect` (before and after 1,000 create/dispose cycles) and confirm no runner objects are retained",
+    ],
+  },
+  summary: [
+    "Scope is lexical: names resolve by walking environment records from the innermost scope outwards; `var` is function-scoped, `let`/`const`/`class` are block-scoped.",
+    "Hoisting is the creation phase at work: `var` → undefined, function declarations → callable, `let`/`const`/`class` → uninitialised (Temporal Dead Zone).",
+    "Every call creates an execution context with its own environment and `this`; contexts live on the call stack, which is dynamic, while the scope chain is lexical.",
+    "Environments are heap objects and can outlive their context, which is how closures work.",
+    "Stack frames are short-lived and freed on return; heap objects live while reachable from roots and are freed by generational, tracing garbage collectors.",
+    "Memory leaks are unintended references: bound caches, clean up timers and listeners, keep closures small and use WeakMap for object-keyed metadata.",
+  ],
+};
+
+export default scopeAndExecution;

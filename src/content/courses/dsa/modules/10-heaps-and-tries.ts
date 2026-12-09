@@ -1,0 +1,121 @@
+import type { Module } from "@/types/content";
+import heapsAndPriorityQueues from "../lessons/heaps-and-tries/heaps-and-priority-queues";
+import tries from "../lessons/heaps-and-tries/tries";
+
+const heapsAndTries: Module = {
+  slug: "heaps-and-tries",
+  title: "Heaps, Priority Queues and Tries",
+  level: "intermediate",
+  introduction: `Two specialised trees that answer one kind of question extremely well. A **heap** always knows its smallest (or largest) item and updates in O(log n), which makes it the engine behind priority queues, top-K queries, k-way merges, running medians, schedulers and Dijkstra's algorithm in the Graphs module. A **trie** organises strings by shared prefixes, so prefix lookups cost O(length of the key) regardless of how many keys are stored: the basis of autocomplete, dictionary-pruned search and longest-prefix routing.`,
+  objectives: [
+    "Implement an array-backed binary heap and a comparator-based priority queue",
+    "Build heaps in O(n) and explain heap sort's trade-offs",
+    "Solve top-K, k-way merge and running-median problems with heaps",
+    "Implement a trie with insert, search, startsWith and delete",
+    "Use tries for autocomplete, Word Search II and longest-prefix match, and judge when a Set is better",
+  ],
+  lessons: [heapsAndPriorityQueues, tries],
+  quiz: [
+    {
+      id: "m10-q1",
+      format: "single",
+      category: "scenario",
+      difficulty: "easy",
+      prompt: "A job runner must always execute the pending job with the earliest deadline, while new jobs arrive continuously. Which structure fits best?",
+      options: ["Sorted array", "Min-heap keyed by deadline", "Trie of job names", "Stack"],
+      answer: 1,
+      optionNotes: ["Inserting into a sorted array is O(n).", null, "Tries answer prefix questions, not ordering by priority.", "A stack returns the most recent job, not the most urgent."],
+      explanation: "A min-heap gives the earliest deadline in O(1) and supports insert and remove in O(log n).",
+    },
+    {
+      id: "m10-q2",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "What is the time complexity of merging k sorted lists containing N elements in total with a min-heap?",
+      options: ["O(N)", "O(N log N)", "O(N log k)", "O(N · k)"],
+      answer: 2,
+      explanation: "The heap holds at most one element per list (k items), and each of the N elements is pushed and popped once at O(log k).",
+    },
+    {
+      id: "m10-q3",
+      format: "boolean",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "In a trie, checking whether any stored word starts with a given prefix takes time proportional to the prefix length, not to the number of stored words.",
+      answer: true,
+      explanation: "The walk follows one edge per prefix character; the number of stored words does not affect it.",
+    },
+    {
+      id: "m10-q4",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "Starting from an empty min-heap, you push 7, 3, 9, 1 using standard sift-up. What does the backing array look like?",
+      options: ["[1, 3, 7, 9]", "[1, 3, 9, 7]", "[3, 7, 9, 1]", "[1, 7, 3, 9]"],
+      answer: 1,
+      explanation: "After 7, 3: [3, 7]. Push 9: [3, 7, 9]. Push 1 at index 3: its parent is index 1 (7) → swap → [3, 1, 9, 7]; parent index 0 (3) → swap → [1, 3, 9, 7].",
+    },
+    {
+      id: "m10-q5",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which statements are true? (Select all that apply)",
+      options: [
+        "Heap sort runs in O(n log n) worst case with O(1) extra space",
+        "Heap sort is stable",
+        "A radix tree merges chains of single-child trie nodes into one edge",
+        "Bottom-up heapify of n items is O(n)",
+      ],
+      answers: [0, 2, 3],
+      optionNotes: [null, "Swapping the root with the last element reorders equal keys, so it is not stable.", null, null],
+      explanation: "Heap sort is in-place and O(n log n) but unstable. Floyd's heapify is linear. Radix trees compress single-child chains.",
+    },
+    {
+      id: "m10-q6",
+      format: "single",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "You need the median latency of all requests so far, updated after every request, for millions of requests. What is the most efficient approach?",
+      options: [
+        "Append to an array and sort it after each request",
+        "Keep a running mean",
+        "A max-heap for the lower half and a min-heap for the upper half",
+        "A trie of latency values",
+      ],
+      answer: 2,
+      explanation: "Two balanced heaps give O(log n) inserts and O(1) median reads. Sorting each time is O(n log n) per request, and the mean is a different statistic.",
+    },
+  ],
+  assignment: {
+    title: "Search-box backend: ranked autocomplete with trending queries",
+    brief: "Build an in-memory autocomplete service for a documentation site. Queries are recorded as users search; the service suggests completions for a prefix and also reports the globally trending queries. Use a trie for prefix lookups and a heap for ranking, and justify each choice with complexity analysis.",
+    requirements: [
+      "`record(query)` normalises input (trim, lowercase, Unicode NFC) and updates frequencies",
+      "`suggest(prefix, k)` returns up to k completions ordered by frequency, ties alphabetical, in O(prefix length + k) using per-node cached top lists or an equivalent technique",
+      "`trending(k)` returns the k most frequent queries using a size-k min-heap rather than sorting all queries",
+      "`remove(query)` deletes a query and prunes trie nodes no other query uses",
+      "Write tests covering empty prefixes, unknown prefixes, ties, removal and 100,000 recorded queries",
+    ],
+    acceptanceCriteria: [
+      "All operations meet the stated complexity; a comment above each method states its time and space cost",
+      "Suggestions never include removed queries and remain correctly ordered after frequency changes",
+      "The heap and trie are implemented from scratch (no npm packages)",
+      "Recording 100,000 queries and serving 100,000 suggestions completes in under a second in Node.js 24",
+    ],
+    stretchGoals: [
+      "Compress single-child chains into a radix tree and measure the memory saved with `process.memoryUsage()`",
+      "Add recency weighting so a query's score decays over time",
+    ],
+  },
+  summary: [
+    "A binary heap is a complete tree in an array: peek O(1), push and pop O(log n), heapify O(n).",
+    "JavaScript has no built-in priority queue; a comparator-based heap class covers min, max and object priorities.",
+    "Heap patterns: size-k min-heap for top-K, k-way merge in O(N log k), two heaps for running median, end-time heaps for scheduling.",
+    "A trie answers exact and prefix queries in O(L) and supports autocomplete, prefix counts and longest-prefix match.",
+    "Tries trade memory for prefix power; radix compression or a plain Set are better when prefixes are not needed.",
+  ],
+};
+
+export default heapsAndTries;

@@ -1,0 +1,123 @@
+import type { Module } from "@/types/content";
+import versionControlWorkflows from "../lessons/teamwork/version-control-workflows";
+import codeReview from "../lessons/teamwork/code-review";
+import agileEstimationAndDocumentation from "../lessons/teamwork/agile-estimation-and-documentation";
+
+const teamwork: Module = {
+  slug: "teamwork",
+  title: "Version Control and Teamwork",
+  level: "intermediate",
+  introduction: "Most software is built by teams, and most of the friction in a team comes not from code but from how changes are integrated, reviewed, planned and explained. This module covers the practices that make teams fast and safe: version control workflows (atomic commits, Conventional Commits, branching strategies, pull requests and semantic versioning), code review that improves code health without blocking delivery, and agile delivery with honest estimation and documentation that stays current. Git commands themselves are covered in depth in the Git course; here we focus on how teams use them.",
+  objectives: [
+    "Choose a branching strategy and commit conventions that keep integration cheap and releases automatic",
+    "Prepare and review pull requests effectively, with automation handling everything mechanical",
+    "Write user stories with testable acceptance criteria and estimate work as ranges",
+    "Apply Scrum or Kanban practices and use Little's Law to reason about flow",
+    "Maintain READMEs, ADRs, API docs and runbooks as code",
+  ],
+  lessons: [versionControlWorkflows, codeReview, agileEstimationAndDocumentation],
+  quiz: [
+    {
+      id: "m5-bump",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Since `v2.7.3`, the commits are `docs: fix typo`, `fix(api): handle empty body` and `feat(api)!: require auth header`. What is the next version?",
+      options: ["2.7.4", "2.8.0", "3.0.0", "2.8.4"],
+      answer: 2,
+      explanation: "The `!` marks a breaking change, which requires a MAJOR bump; the highest bump wins, and lower parts reset: `3.0.0`.",
+    },
+    {
+      id: "m5-trunk",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "In trunk-based development, unfinished features are typically merged to main but hidden behind feature flags.",
+      answer: true,
+      explanation: "Feature flags decouple deploying code from releasing features, which lets teams integrate daily without exposing half-built work.",
+    },
+    {
+      id: "m5-review-order",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which order of attention gives the most value during code review?",
+      options: ["Formatting, naming, design, correctness", "Design, correctness, tests, security, readability", "Tests only", "Readability, then approve if CI is green"],
+      answer: 1,
+      explanation: "Start with the highest-impact questions (is this the right approach?) before details. Formatting should be automated and never reach human review.",
+    },
+    {
+      id: "m5-pr-size",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A teammate opens a 1,800-line PR that renames a module, reformats files and adds a feature. What is the best response?",
+      options: ["Approve it to avoid blocking them", "Ask them to split it into a mechanical rename/format PR and a feature PR", "Review only the first 400 lines", "Ask for two extra reviewers"],
+      answer: 1,
+      explanation: "Separating mechanical changes from behaviour changes makes each PR reviewable; the mechanical one can be skimmed quickly and the feature gets real attention.",
+    },
+    {
+      id: "m5-littles-law",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "A team finishes 4 items per week and has 12 items in progress. What is the average cycle time in weeks? (number only)",
+      accepted: ["3", "3 weeks"],
+      explanation: "Little's Law: cycle time = WIP / throughput = 12 / 4 = 3 weeks.",
+    },
+    {
+      id: "m5-forecast",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "Which are sound ways to answer \"when will it be done?\" (Select all that apply)",
+      options: ["A range based on the slowest and fastest recent sprints", "The date implied by the team's best sprint ever", "A Monte Carlo forecast over historical throughput with a confidence level", "A most-likely estimate plus the key risks and when you will re-forecast"],
+      answers: [0, 2, 3],
+      explanation: "Honest forecasts express uncertainty and are grounded in history. A best-sprint promise ignores most of the data and is almost always late.",
+    },
+    {
+      id: "m5-adr",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "The team reverses a decision recorded in ADR 4. What should happen to the ADRs?",
+      options: ["Edit ADR 4 to describe the new decision", "Delete ADR 4", "Write ADR n that supersedes ADR 4 and mark ADR 4 as superseded", "Nothing; ADRs are optional"],
+      answer: 2,
+      explanation: "Accepted ADRs are immutable. A new ADR records the new context and decision, preserving the reasoning trail.",
+    },
+  ],
+  assignment: {
+    title: "Set up a team workflow for a small project",
+    brief: "You are the first engineer on a new web service that three more developers will join next month. Set up the repository conventions and planning artefacts so the team can start delivering on day one. Use any small project you have (for example the calculator or a REST API from another course).",
+    requirements: [
+      "Write a CONTRIBUTING.md describing the branching strategy (with a justification), commit message convention (Conventional Commits) and merge strategy",
+      "Add a pull request template with what/why/how-tested/reviewer-focus sections and a short checklist",
+      "Configure (or document the configuration of) branch protection: required review, required CI checks, no force-push",
+      "Add a CI job or commit hook that runs formatting, linting and tests, and one that validates commit messages or PR titles",
+      "Write a README that gets a new developer from clone to running tests in under 15 minutes",
+      "Record one significant technical decision as ADR 0001 and write three user stories with Given/When/Then acceptance criteria and PERT estimates",
+    ],
+    acceptanceCriteria: [
+      "A teammate unfamiliar with the project can follow the README to run the app and tests without help",
+      "A commit message such as `updated stuff` is rejected automatically",
+      "The PR template appears when opening a new pull request",
+      "Each user story has at least two testable scenarios, including one failure case",
+      "The estimate summary reports a total expected value and a range computed with summed variances",
+    ],
+    stretchGoals: [
+      "Automate releases: generate the version number and changelog from Conventional Commits on merge to main",
+      "Add a CODEOWNERS file and a size-labelling bot for PRs",
+      "Write a runbook for the most likely production incident",
+    ],
+  },
+  summary: [
+    "Short-lived branches, atomic commits and Conventional Commits keep integration cheap and make releases and changelogs automatic.",
+    "SemVer communicates compatibility: fix → PATCH, feat → MINOR, breaking → MAJOR.",
+    "Code review is about code health and shared knowledge; keep PRs small, automate the mechanical, label comment severity and respond quickly.",
+    "Scrum provides cadence and roles; Kanban limits WIP to shorten cycle time; both inspect and adapt.",
+    "Estimates are ranges grounded in history, not promises; acceptance criteria make stories testable.",
+    "Documentation lives with the code: README, ADRs, generated API docs and runbooks, updated in the same PRs.",
+  ],
+};
+
+export default teamwork;

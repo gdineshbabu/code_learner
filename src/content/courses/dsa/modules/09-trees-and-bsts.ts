@@ -1,0 +1,116 @@
+import type { Module } from "@/types/content";
+import binaryTrees from "../lessons/trees-and-bsts/binary-trees";
+import binarySearchTrees from "../lessons/trees-and-bsts/binary-search-trees";
+
+const treesAndBsts: Module = {
+  slug: "trees-and-bsts",
+  title: "Trees, Binary Trees and Binary Search Trees",
+  level: "intermediate",
+  introduction: `Trees model hierarchy: the DOM, file systems, ASTs, org charts and database indexes. This module starts with binary tree vocabulary and the four traversals (pre-, in-, post- and level-order), then builds the core skill for every tree problem: defining what a recursive call returns for a subtree and combining the two children's answers. The second lesson adds ordering: binary search trees give O(h) search, insert and delete plus order queries, and you will see why self-balancing trees (AVL, red-black) and B-trees exist. It builds on recursion (Module 6) and queues (Module 5), and prepares you for heaps and tries (Module 10) and graphs (Module 11).`,
+  objectives: [
+    "Use tree terminology precisely and recognise full, complete, perfect, balanced and degenerate trees",
+    "Implement DFS (recursive and iterative) and BFS traversals and choose between them",
+    "Solve height, diameter, path-sum, LCA and serialization problems in O(n)",
+    "Implement BST search, insert and delete (all three cases) and validate a BST",
+    "Explain why balanced trees (AVL, red-black) and B-trees keep operations O(log n)",
+  ],
+  lessons: [binaryTrees, binarySearchTrees],
+  quiz: [
+    {
+      id: "m09-q1",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Which traversal would you use to compute the total size of every folder in a directory tree?",
+      options: ["Pre-order", "In-order", "Post-order", "Level-order"],
+      answer: 2,
+      optionNotes: ["The folder would be visited before its contents are known.", "In-order is defined for binary trees and gives no advantage here.", null, "BFS visits parents before children."],
+      explanation: "A folder's size depends on its children's sizes, so children must be processed first: post-order.",
+    },
+    {
+      id: "m09-q2",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "You need the minimum depth of a very wide, very deep tree (the distance to the nearest leaf). Which approach can stop earliest?",
+      options: ["Recursive DFS", "BFS level by level, returning at the first leaf", "In-order traversal", "Sorting the nodes by value"],
+      answer: 1,
+      explanation: "BFS explores levels in order, so the first leaf it dequeues is the shallowest one; it never explores deeper levels. DFS might explore a deep branch fully first.",
+    },
+    {
+      id: "m09-q3",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which operations are O(h) on a binary search tree of height h? (Select all that apply)",
+      options: ["Search for a key", "Find the minimum key", "List all keys in sorted order", "Find the in-order successor of a key"],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "Listing all n keys is O(n) because every key must be output.", null],
+      explanation: "Single-path operations are O(h). Any operation that outputs all n keys is at least O(n).",
+    },
+    {
+      id: "m09-q4",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Inserting already-sorted keys into a plain BST produces a tree whose height equals the number of keys minus one.",
+      answer: true,
+      explanation: "Each new key is larger than all existing keys, so it becomes the right child of the previous one: a chain.",
+    },
+    {
+      id: "m09-q5",
+      format: "single",
+      category: "bug",
+      difficulty: "hard",
+      prompt: "This recursive BST insert sometimes loses new keys. Why?",
+      code: { language: "javascript", code: `function insert(node, key) {\n  if (!node) return { key, left: null, right: null };\n  if (key < node.key) insert(node.left, key);\n  else insert(node.right, key);\n  return node;\n}` },
+      options: [
+        "The comparison should use <=",
+        "The returned new node is never assigned to node.left or node.right",
+        "It should return null at the end",
+        "Objects cannot be used as tree nodes",
+      ],
+      answer: 1,
+      explanation: "When the recursion reaches a null child it creates a node and returns it, but the caller ignores the return value. Write `node.left = insert(node.left, key)` (and likewise for right).",
+    },
+    {
+      id: "m09-q6",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "In an array-backed complete binary tree, the left child of index i is at index 2i + 1. At which index is its parent? (expression in i)",
+      accepted: ["floor((i - 1) / 2)", "(i - 1) / 2", "floor((i-1)/2)", "(i-1)/2", "Math.floor((i - 1) / 2)", "(i - 1) >> 1", "(i-1)>>1"],
+      explanation: "Inverting 2p + 1 = i and 2p + 2 = i gives p = ⌊(i − 1) / 2⌋. Binary heaps (Module 10) rely on this layout.",
+    },
+  ],
+  assignment: {
+    title: "Build and test an ordered map",
+    brief: "Implement a `SortedMap` class backed by a binary search tree, then make it self-balancing. It must behave like a `Map` but iterate in key order and support order queries. Prove with tests and an operation counter that it stays logarithmic even when keys are inserted in sorted order.",
+    requirements: [
+      "Implement `set`, `get`, `has`, `delete` (all three cases) and `size` with a pluggable comparator (default numeric/string order)",
+      "Implement `min`, `max`, `floor(key)`, `ceiling(key)` and `range(lo, hi)` returning entries in order",
+      "Make the class iterable (`[Symbol.iterator]`) yielding `[key, value]` pairs in ascending key order using an iterative in-order traversal",
+      "Add AVL balancing (store heights, apply single and double rotations after insert and delete)",
+      "Write tests that insert 100,000 sorted keys and assert the tree height stays below 1.45 · log₂(n + 2)",
+    ],
+    acceptanceCriteria: [
+      "All operations return the same results as a reference implementation that uses a sorted array, on 10,000 random operations",
+      "Tree height after 100,000 sorted inserts is at most 25",
+      "Iteration never overflows the call stack and yields keys in strictly increasing order",
+      "Deleting a missing key is a no-op and `size` stays correct",
+    ],
+    stretchGoals: [
+      "Add subtree sizes to support `rank(key)` and `select(k)` in O(log n)",
+      "Implement the same interface as a red-black tree and compare rotation counts with your AVL version",
+    ],
+  },
+  summary: [
+    "A tree has one root and no cycles; binary trees have at most two children per node, and n nodes have n − 1 edges.",
+    "DFS (pre/in/post-order) uses a stack and O(h) space; BFS (level-order) uses a queue and O(w) space.",
+    "Solve tree problems by defining what `solve(node)` returns and combining children; track a global best when paths can bend.",
+    "BSTs keep left < node < right for whole subtrees, giving O(h) search, insert, delete and order queries; in-order is sorted.",
+    "Plain BSTs degenerate on sorted input; AVL and red-black trees use rotations for O(log n) height, and databases use wide B-trees.",
+  ],
+};
+
+export default treesAndBsts;

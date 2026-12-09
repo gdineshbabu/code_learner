@@ -1,0 +1,111 @@
+import type { Module } from "@/types/content";
+import formsAndInputTypes from "../lessons/forms/forms-and-input-types";
+import constraintValidation from "../lessons/forms/constraint-validation";
+
+const mod: Module = {
+  slug: "forms",
+  title: "Forms, Input Types and Validation",
+  level: "intermediate",
+  introduction: `Forms are how users sign up, pay, search and send data, and they are where most usability and accessibility failures happen. This module starts with the mechanics: labels, input types, autocomplete, grouping and exactly which name/value pairs a form submits. It then covers built-in constraint validation, the ValidityState API, custom messages and error styling, and ends with the rule every production system must follow: validate again on the server.`,
+  objectives: [
+    "Build labelled, grouped forms that submit correctly without JavaScript",
+    "Choose input types, inputmode and autocomplete tokens appropriately",
+    "Predict the submitted entry list and read it with FormData",
+    "Use constraint attributes and the validation API to deliver accessible error messages",
+    "Explain why server-side validation is mandatory",
+  ],
+  lessons: [formsAndInputTypes, constraintValidation],
+  quiz: [
+    {
+      id: "m3-name",
+      format: "single",
+      category: "bug",
+      difficulty: "easy",
+      prompt: "The server never receives the email field. What is the most likely cause?",
+      code: { language: "html", code: `<label for="email">Email</label>\n<input id="email" type="email" required>` },
+      options: ["The label is wrong", "The input has no `name` attribute", "`required` blocks submission", "Email inputs are never submitted"],
+      answer: 1,
+      explanation: "Only controls with a non-empty `name` contribute to the entry list.",
+    },
+    {
+      id: "m3-get",
+      format: "single",
+      category: "scenario",
+      difficulty: "easy",
+      prompt: "Which method fits a product filter form whose results users want to bookmark?",
+      options: ["GET", "POST", "PUT", "DELETE"],
+      answer: 0,
+      explanation: "GET puts the filters in the URL, making results shareable and bookmarkable.",
+    },
+    {
+      id: "m3-validity",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "The user types `7` into this input. Which flag is true?",
+      code: { language: "html", code: `<input type="number" min="10" max="20" required>` },
+      options: ["valueMissing", "rangeUnderflow", "rangeOverflow", "stepMismatch"],
+      answer: 1,
+      explanation: "7 is below `min=\"10\"`. It is not missing, and with base 10 and step 1 it is not a step mismatch.",
+    },
+    {
+      id: "m3-server",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "If every input has `required` and a `pattern`, the server can skip validation.",
+      answer: false,
+      explanation: "Client-side rules can be bypassed trivially. Validation on the server is mandatory.",
+    },
+    {
+      id: "m3-radios",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "For a \"Delivery speed\" radio group, which are correct? (Select all that apply)",
+      options: ["All radios share the same `name`", "Wrap them in `<fieldset>` with a `<legend>`", "Give each radio a different `name`", "Put `required` on one radio to require a choice"],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "Different names create independent groups: users could select several.", null],
+      explanation: "Radios with one name form a group; the legend gives context; `required` on any radio in the group requires one selection.",
+    },
+    {
+      id: "m3-formdata",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Complete: `const data = new ______(form);` to read the same entries a native submission would send.",
+      accepted: ["FormData"],
+      explanation: "`FormData` implements the browser's entry-list construction.",
+    },
+  ],
+  assignment: {
+    title: "Accessible checkout form with progressive enhancement",
+    brief: "Build a two-step checkout (contact + shipping, then payment details) that submits natively, validates natively, and is enhanced with JavaScript for inline errors and fetch submission.",
+    requirements: [
+      "Every control is labelled, named and uses appropriate type, inputmode and autocomplete tokens",
+      "Radio groups and address blocks use fieldset/legend",
+      "Native constraints cover required fields, formats, lengths and ranges",
+      "With JavaScript, errors appear inline (aria-describedby, aria-invalid, :user-invalid) and the form submits with FormData + fetch",
+      "A small server-side (or mock) validator rejects invalid data and returns field-level errors that the UI displays",
+    ],
+    acceptanceCriteria: [
+      "With JavaScript disabled, the form still submits and the browser blocks invalid input",
+      "Keyboard-only users can complete the checkout; focus moves to the first invalid field on submit",
+      "Submitting a crafted request (e.g. via DevTools or curl) with invalid data is rejected by the validator",
+      "Browser autofill fills name, email, address and card fields correctly",
+    ],
+    stretchGoals: [
+      "Add an error summary at the top of the form with links to each invalid field",
+      "Share one validation schema between the client and the server",
+    ],
+  },
+  summary: [
+    "Forms submit name/value pairs built by the entry-list algorithm: named, enabled, checked controls only.",
+    "Labels, fieldsets and autocomplete tokens make forms accessible and autofill-friendly.",
+    "Input type sets semantics and validation; inputmode only hints the keyboard.",
+    "Constraint attributes map to ValidityState flags; the API customises messages without reimplementing rules.",
+    "Use :user-invalid and aria-describedby for errors, and always validate on the server.",
+  ],
+};
+
+export default mod;

@@ -1,0 +1,121 @@
+import type { Module } from "@/types/content";
+import capstoneArchitectureDomain from "../lessons/capstone-order-management-api/capstone-architecture-domain";
+import capstoneCheckoutPayments from "../lessons/capstone-order-management-api/capstone-checkout-payments";
+import capstoneQualityLaunch from "../lessons/capstone-order-management-api/capstone-quality-launch";
+
+const capstone: Module = {
+  slug: "capstone-order-management-api",
+  title: "Capstone: Orderly, a Production Order-Management API",
+  level: "expert",
+  introduction: "The capstone brings the whole course together in one real-world backend: Orderly, an order-management API for an online shop. Part 1 turns requirements into a modular-monolith architecture, a Prisma schema for PostgreSQL 17 and an explicit order state machine. Part 2 builds the critical write path: idempotent checkout with atomic stock reservation, verified payment webhooks, a transactional outbox feeding BullMQ workers and live WebSocket status. Part 3 proves and ships it: layered tests including a concurrency test, an OWASP-driven security review, observability with SLOs, a Kubernetes deployment and the first microservice extraction.",
+  objectives: [
+    "Design a NestJS 11 backend from requirements to module boundaries, schema and domain rules",
+    "Implement checkout and payment flows that stay correct under retries, concurrency and partial failure",
+    "Connect modules with domain events through a transactional outbox, queues and WebSockets",
+    "Verify, secure, observe and deploy the service to production standards",
+  ],
+  lessons: [capstoneArchitectureDomain, capstoneCheckoutPayments, capstoneQualityLaunch],
+  quiz: [
+    {
+      id: "m11-overselling",
+      format: "single",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "Which implementation of stock reservation is safe under concurrent checkouts in PostgreSQL?",
+      options: [
+        "Read the product, check `stock >= q` in TypeScript, then `update({ data: { stock: p.stock - q } })`",
+        "`updateMany({ where: { id, stock: { gte: q } }, data: { stock: { decrement: q } } })` and fail when `count === 0`",
+        "Cache stock in Redis and check it before writing to PostgreSQL",
+        "Check stock in a `ValidationPipe`",
+      ],
+      answer: 1,
+      optionNotes: ["Two requests can read the same stock before either writes.", null, "A cache read is just another read-then-write race (and may be stale).", "Pipes validate input shape; they cannot see concurrent transactions."],
+      explanation: "The condition and the decrement execute as one statement under a row lock, so the second concurrent buyer re-checks against the committed stock.",
+    },
+    {
+      id: "m11-webhook",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which measures belong in Orderly's payment webhook handler? (Select all that apply)",
+      options: ["HMAC verification over `req.rawBody`", "A unique record of processed provider event ids", "Requiring the customer's JWT", "Comparing the paid amount with the order total", "Sending the confirmation e-mail synchronously before responding"],
+      answers: [0, 1, 3],
+      explanation: "The provider has no customer JWT; the signature authenticates it. Deduplication and amount checks protect correctness. Side effects like e-mails go through the outbox so the handler responds quickly.",
+    },
+    {
+      id: "m11-outbox",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Why does Orderly write domain events to an outbox table instead of calling `queue.add()` inside the order transaction?",
+      options: ["BullMQ cannot be called from a transaction", "Redis and PostgreSQL cannot commit atomically together; the outbox row commits with the business change", "It is faster", "Outbox tables guarantee exactly-once delivery"],
+      answer: 1,
+      optionNotes: ["It can be called; the problem is atomicity.", null, "It adds a step; the benefit is correctness.", "Delivery is at-least-once; consumers must be idempotent."],
+      explanation: "The outbox makes \"state changed\" and \"event recorded\" a single atomic commit; the relay then delivers at least once.",
+    },
+    {
+      id: "m11-status",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A customer tries to cancel their own order that is already `SHIPPED`. What should the API return?",
+      options: ["200 and cancel it", "403 Forbidden", "404 Not Found", "409 Conflict"],
+      answer: 3,
+      explanation: "The customer owns the order, so it is not a permission problem; the transition is invalid for the current state.",
+    },
+    {
+      id: "m11-probe",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Database migrations for Orderly should run in a separate pre-deploy job rather than in each pod's start command.",
+      answer: true,
+      explanation: "Running once per release avoids replicas racing to migrate and keeps a failed migration from blocking every restart.",
+    },
+    {
+      id: "m11-money",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Orderly stores `totalCents` as an integer. What is the general name for storing money in the smallest currency unit? (two words)",
+      accepted: ["minor units", "minor unit"],
+      explanation: "Integer minor units (cents, pence) avoid floating-point rounding errors.",
+    },
+  ],
+  assignment: {
+    title: "Build and ship Orderly",
+    brief: "Implement the Orderly order-management API end to end in a Nest monorepo (`apps/api`, `apps/worker`, `libs/contracts`), using PostgreSQL 17 with Prisma, Redis with BullMQ and Socket.IO, and S3 (or MinIO locally) for product images. Deliver the code, a docker-compose file for local development, Kubernetes manifests (or an equivalent platform config) and a short launch-readiness review.",
+    requirements: [
+      "Auth: register/login with argon2id, 15-minute JWT access tokens, rotating refresh tokens in an HttpOnly cookie, global `JwtAuthGuard` with `@Public()`, CASL policies for CUSTOMER, STAFF and ADMIN",
+      "Catalog: product CRUD for admins, cursor-paginated public listing cached in Redis with invalidation on stock changes, product image upload to S3 via presigned PUT URLs",
+      "Orders: `POST /orders` with `Idempotency-Key`, server-side pricing with price snapshots, atomic stock reservation, state machine for pay/cancel/ship/deliver, 30-minute expiry job that releases stock",
+      "Payments: payment intent creation through an injected provider adapter, HMAC-verified webhook over the raw body, deduplication by event id, automatic refund for payments on cancelled orders",
+      "Events: transactional outbox, relay with `FOR UPDATE SKIP LOCKED`, idempotent e-mail and real-time workers, `orders:status` pushed to the `order:<id>` Socket.IO room with the Redis adapter",
+      "Quality: domain unit tests, Testcontainers integration tests including the overselling test, supertest e2e for the full checkout, OpenAPI docs generated with `@nestjs/swagger` and checked into CI as a contract",
+      "Operations: helmet, CORS allow-list, throttling with a Redis store, validated config, pino JSON logs with request ids, Terminus `/health/live` and `/health/ready`, multi-stage non-root Docker image, migration job, graceful shutdown",
+    ],
+    acceptanceCriteria: [
+      "20 concurrent checkouts for a product with 5 units produce exactly 5 orders and stock 0",
+      "Retrying `POST /orders` with the same key and body returns the same order id; same key with a different body returns 422",
+      "A webhook with a modified body or a timestamp older than 5 minutes returns 400 and changes nothing; a duplicate valid webhook returns 200 and changes nothing",
+      "Customer B receives 404 for customer A's order over REST and cannot join its WebSocket room",
+      "Killing a worker pod during an e-mail job results in the e-mail being sent exactly once (idempotent retry)",
+      "`docker compose up` starts the full stack locally and the e2e suite passes in CI",
+    ],
+    stretchGoals: [
+      "Extract notifications into its own Nest microservice consuming events over RabbitMQ or NATS",
+      "Add OpenTelemetry traces that continue from the HTTP request through the outbox relay into the worker",
+      "Add promotions with concurrency-safe usage limits and a returns workflow",
+      "Publish a typed client generated from the OpenAPI document and use it in the e2e tests",
+    ],
+  },
+  summary: [
+    "Requirements become capability modules that own their data, a Prisma schema and a pure order state machine.",
+    "Checkout correctness comes from idempotency keys, conditional updates in one transaction and consistent lock ordering.",
+    "Webhooks are verified over the raw body, deduplicated and applied through the state machine with optimistic locking.",
+    "The outbox connects modules, queues, WebSockets and future microservices with at-least-once delivery and idempotent consumers.",
+    "Layered tests, SLO-based alerting, migration jobs and readiness-gated rollouts make the service safe to operate.",
+  ],
+};
+
+export default capstone;

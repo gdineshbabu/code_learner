@@ -1,0 +1,131 @@
+import type { Module } from "@/types/content";
+import environmentVariables from "../lessons/configuration-and-logging/environment-variables";
+import logging from "../lessons/configuration-and-logging/logging";
+
+const configurationAndLogging: Module = {
+  slug: "configuration-and-logging",
+  title: "Configuration and Logging for Production Services",
+  level: "intermediate",
+  introduction: `A service that works on your laptop still has to be **configured** for every environment it runs in and **observable** once it is there. This module covers both halves. You will load and validate configuration from the environment (including Node's built-in \`.env\` support), keep secrets out of code and images, and then replace \`console.log\` with structured, leveled, redacted JSON logs that carry a request ID from the first middleware to the deepest database call. These are the habits that turn "it is broken in production" into a five-minute investigation.`,
+  objectives: [
+    "Load configuration with process.env and Node's built-in --env-file support, understanding precedence",
+    "Validate configuration at startup with a schema and fail fast with clear errors",
+    "Manage secrets safely across development, CI and production",
+    "Produce structured JSON logs with pino, including levels, child loggers and redaction",
+    "Correlate logs per request with pino-http and AsyncLocalStorage, and connect logs to metrics and traces",
+  ],
+  lessons: [environmentVariables, logging],
+  quiz: [
+    {
+      id: "m-cl-debug-flag",
+      format: "single",
+      category: "bug",
+      difficulty: "easy",
+      prompt: "Verbose debug output appears in production even though the deployment sets `VERBOSE=false`. The code is `if (process.env.VERBOSE) enableVerbose();`. What is wrong?",
+      options: [
+        "`process.env` is not available in production",
+        "`\"false\"` is a non-empty string, so the condition is truthy",
+        "Environment variables are only read when the process restarts twice",
+        "`VERBOSE` is a reserved name",
+      ],
+      answer: 1,
+      explanation: "All environment values are strings. Compare explicitly (`=== \"true\"`) or parse booleans in a validated config module.",
+    },
+    {
+      id: "m-cl-fail-fast",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A new release is missing `STRIPE_KEY`. Which behaviour is best?",
+      options: [
+        "Start normally and return 500 on checkout requests",
+        "Fall back to a hard-coded test key",
+        "Fail validation at startup, log every missing variable and exit with code 1 so the rollout stops",
+        "Prompt for the key on stdin",
+      ],
+      answer: 2,
+      explanation: "Failing fast makes the orchestrator mark the new version unhealthy and keep the old one serving traffic, and the error message names the exact problem.",
+    },
+    {
+      id: "m-cl-env-file",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Node 24 can load a `.env` file without any npm package.",
+      answer: true,
+      explanation: "`--env-file` (Node 20.6+), `--env-file-if-exists` (22.9+) and `process.loadEnvFile()` are built in.",
+    },
+    {
+      id: "m-cl-log-fields",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which log call is the most useful in a production log platform?",
+      options: [
+        "`console.log(\"order\", order)`",
+        "``logger.info(`Order ${order.id} placed by ${user.email}`)``",
+        "`logger.info({ orderId: order.id, userId: user.id, total: order.total }, \"order placed\")`",
+        "`logger.debug(JSON.stringify(req))`",
+      ],
+      answer: 2,
+      explanation: "Constant message, searchable fields, no personal data. Interpolated messages cannot be aggregated and the email is unnecessary personal data; dumping `req` leaks headers.",
+    },
+    {
+      id: "m-cl-als",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Which `node:async_hooks` class stores a value (such as a request's child logger) for the lifetime of an async call chain?",
+      accepted: ["AsyncLocalStorage"],
+      explanation: "`AsyncLocalStorage.run(store, fn)` makes `getStore()` return `store` inside `fn` and everything asynchronous it starts.",
+    },
+    {
+      id: "m-cl-secrets",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "A database password was committed to a public repository in `.env` last week. Which steps are required? (Select all that apply)",
+      options: [
+        "Rotate the password immediately",
+        "Add `.env` to `.gitignore` and `.dockerignore` and commit a `.env.example` instead",
+        "Rewriting Git history alone is enough",
+        "Move the secret to a secret manager injected at runtime",
+        "Rename the variable to something less obvious",
+      ],
+      answers: [0, 1, 3],
+      explanation: "Once leaked, a secret must be rotated: history rewrites do not remove existing clones, forks or caches. Then fix the process so it cannot recur.",
+    },
+  ],
+  assignment: {
+    title: "Configurable, observable orders API",
+    brief: "Take an existing Express 5 (or `node:http`) API and make it production-ready from a configuration and logging perspective: a validated, typed config module loaded from the environment, built-in `.env` loading for development and tests, and pino-based structured logging with request correlation, redaction and sensible levels.",
+    requirements: [
+      "A single `src/config.ts` validates all variables with zod (coercion, defaults, required secrets) and exits with code 1 listing every problem",
+      "npm scripts use `--env-file` / `--env-file-if-exists` for dev and test, and no env file in production; `.env.example` is committed and `.env*` is ignored by Git and Docker",
+      "A pino root logger configured from config, with `service`/`version` base fields and redaction of auth headers, cookies and passwords",
+      "pino-http request logging with validated incoming `x-request-id` (or a generated UUID) echoed in the response, and health checks excluded",
+      "An AsyncLocalStorage-backed `log()` helper used by at least one service/repository function",
+      "A central error handler that logs each error once with `{ err }` and returns the request ID to the client",
+    ],
+    acceptanceCriteria: [
+      "`PORT=abc npm start` exits with code 1 and prints a message naming PORT, before binding any port",
+      "All log lines for a single request (including service-layer lines) share the same `reqId`",
+      "Sending `Authorization: Bearer secret123` never results in `secret123` appearing in the logs",
+      "Production output is one JSON object per line on stdout; development output is pretty-printed",
+      "Unit tests cover the config module (valid env, missing secret, invalid number) without touching the real `process.env`",
+    ],
+    stretchGoals: [
+      "Add OpenTelemetry (`@opentelemetry/sdk-node` with auto-instrumentations) and include `trace_id` in log lines",
+      "Allow changing the log level at runtime via an authenticated admin endpoint or a SIGUSR2 handler",
+    ],
+  },
+  summary: [
+    "Configuration lives in the environment; `process.env` values are strings and must be coerced and validated once, at startup.",
+    "Node loads `.env` files natively (`--env-file`, `--env-file-if-exists`, `process.loadEnvFile`); the real environment always wins.",
+    "Secrets never go in Git, images or logs; inject them at runtime from a secret manager or Kubernetes Secrets.",
+    "Structured JSON logging with pino gives levels, child loggers, redaction and low overhead; write to stdout.",
+    "Request IDs via pino-http and AsyncLocalStorage correlate logs; OpenTelemetry adds metrics and traces on top.",
+  ],
+};
+
+export default configurationAndLogging;

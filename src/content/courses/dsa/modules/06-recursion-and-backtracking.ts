@@ -1,0 +1,113 @@
+import type { Module } from "@/types/content";
+import recursion from "../lessons/recursion-and-backtracking/recursion";
+import backtracking from "../lessons/recursion-and-backtracking/backtracking";
+
+const recursionAndBacktracking: Module = {
+  slug: "recursion-and-backtracking",
+  title: "Recursion and Backtracking",
+  level: "intermediate",
+  introduction: `Recursion solves a problem by reducing it to smaller copies of itself; backtracking uses recursion to explore every combination of choices while abandoning dead ends early. Together they underpin divide and conquer (merge sort and quick sort in the next module), tree and graph traversal, and dynamic programming. This module teaches you to write recursive functions with confidence, analyse them with recursion trees, and turn "return all possible …" problems into clean choose → explore → unchoose searches.`,
+  objectives: [
+    "Write recursive functions with correct base cases and guaranteed progress",
+    "Analyse recursive time with recursion trees and recursive space by depth",
+    "Recognise when deep recursion must become iteration in JavaScript",
+    "Generate subsets, permutations and combinations with backtracking",
+    "Prune search trees for constraint problems such as N-Queens, sudoku and word search",
+  ],
+  lessons: [recursion, backtracking],
+  quiz: [
+    {
+      id: "m06-q1",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "What is the stack space of a recursive function whose recursion tree has depth d and N total nodes?",
+      options: ["O(N)", "O(d)", "O(N · d)", "O(1)"],
+      answer: 1,
+      optionNotes: ["N is the time (number of calls), not the number of frames alive at once.", null, null, "Each pending call keeps a frame."],
+      explanation: "Only the frames on the current root-to-node path are alive at once, so space is proportional to the depth.",
+    },
+    {
+      id: "m06-q2",
+      format: "single",
+      category: "output",
+      difficulty: "medium",
+      prompt: "What does this print?",
+      code: { language: "javascript", code: `const out = [];\nfunction go(path, n) {\n  if (path.length === 2) { out.push(path.join("")); return; }\n  for (let i = 1; i <= n; i++) {\n    if (path.includes(i)) continue;\n    path.push(i); go(path, n); path.pop();\n  }\n}\ngo([], 3);\nconsole.log(out.length);` },
+      options: ["3", "6", "8", "9"],
+      answer: 1,
+      explanation: "It generates ordered pairs of distinct numbers from 1..3 (2-permutations): 3 · 2 = 6.",
+    },
+    {
+      id: "m06-q3",
+      format: "boolean",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "In Node.js, rewriting a function as tail-recursive is enough to make it safe for a recursion depth of 1,000,000.",
+      answer: false,
+      explanation: "V8 does not perform tail-call elimination, so each call still adds a frame. Convert to a loop or an explicit stack instead.",
+    },
+    {
+      id: "m06-q4",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A problem asks for every valid assignment of 12 interns to 12 projects with some incompatible pairs. Which approach fits best?",
+      options: ["Greedy: assign each intern their first compatible project", "Backtracking with pruning on incompatible pairs", "Binary search over assignments", "Sorting the interns"],
+      answer: 1,
+      optionNotes: ["Greedy finds at most one assignment and may get stuck.", null, "There is no monotonic property to search on.", "Sorting alone produces no assignments."],
+      explanation: "\"Every valid assignment\" means enumerating permutations under constraints: backtracking that rejects a partial assignment as soon as it creates an incompatible pair.",
+    },
+    {
+      id: "m06-q5",
+      format: "multiple",
+      category: "bug",
+      difficulty: "hard",
+      prompt: "A permutation generator returns fewer results than expected. Which bugs could cause that? (Select all that apply)",
+      options: [
+        "`used[i] = true` is set before recursing but never reset",
+        "The result is recorded with `[...path]` instead of `path`",
+        "The loop starts at a `start` index passed as `i + 1`",
+        "The path is popped after the recursive call",
+      ],
+      answers: [0, 2],
+      optionNotes: [null, "Copying is correct.", null, "Popping is the required undo step."],
+      explanation: "Leaving `used[i]` set hides items from later branches, and a start index restricts choices to later elements (that generates combinations, not permutations).",
+    },
+    {
+      id: "m06-q6",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Fill the gap in the duplicate-skipping rule for combinations of a sorted array: `if (i > ____ && nums[i] === nums[i - 1]) continue;`",
+      accepted: ["start"],
+      explanation: "Comparing with `start` skips equal values only among siblings at the same tree level, while still allowing equal values deeper in the path.",
+    },
+  ],
+  assignment: {
+    title: "Build a constraint-based scheduler",
+    brief: "Write a small scheduler that assigns meetings to rooms and time slots using backtracking. Each meeting has a duration, a required capacity and a list of required attendees; rooms have capacities; no person may attend two overlapping meetings. Return one valid schedule (or report that none exists) and, optionally, count all valid schedules.",
+    requirements: [
+      "Model the state (assignments so far), the choices (room × slot per meeting) and the constraints explicitly",
+      "Implement choose → explore → unchoose with a shared assignment structure and O(1) or O(k) conflict checks",
+      "Order meetings by the fewest legal options first (minimum remaining values) and measure the effect on nodes visited",
+      "Write at least five test cases, including an impossible schedule and a case with exactly one solution",
+    ],
+    acceptanceCriteria: [
+      "Every returned schedule satisfies capacity and attendee constraints (verified by an independent checker function)",
+      "The impossible case returns a clear 'no schedule' result instead of throwing",
+      "A log or counter shows the number of nodes visited with and without the ordering heuristic",
+    ],
+    stretchGoals: ["Return the schedule that minimises the number of rooms used (branch and bound)", "Convert the recursive search to an explicit stack and compare"],
+  },
+  summary: [
+    "Recursion needs a base case and a strictly smaller subproblem; trust the function for smaller inputs.",
+    "Time is the total work over the recursion tree; space is its depth.",
+    "JavaScript engines (V8) have no tail-call elimination: use loops or explicit stacks for deep recursion.",
+    "Backtracking = choose, explore, unchoose over a decision tree, with a shared mutable path.",
+    "Start indices produce subsets and combinations, used flags produce permutations, sorting plus sibling-skipping removes duplicates.",
+    "Pruning early (constraints, bounds, ordering heuristics) is what makes exponential search practical.",
+  ],
+};
+
+export default recursionAndBacktracking;

@@ -1,0 +1,111 @@
+import type { Module } from "@/types/content";
+import dataWranglingWithNumpyAndPandas from "../lessons/python-for-data-and-ai/data-wrangling-with-numpy-and-pandas";
+import callingLlmApisAndEmbeddings from "../lessons/python-for-data-and-ai/calling-llm-apis-and-embeddings";
+
+const pythonForDataAndAi: Module = {
+  slug: "python-for-data-and-ai",
+  title: "Python for Data and AI",
+  level: "advanced",
+  introduction: "Python is the default language of data work and AI applications, mostly because of its libraries. This capstone module applies everything from earlier modules (typing, async, testing, packaging) to that world. First you fetch data over HTTP with httpx and reshape it with NumPy, pandas and Polars, moving from notebook exploration to reproducible scripts. Then you call hosted LLMs through the official SDKs with proper timeouts, retries, streaming and bounded concurrency, validate structured output with Pydantic, and build semantic search on embeddings with NumPy. The theory of models, prompting and retrieval is covered in depth in the Generative AI course; here the focus is the Python engineering around it.",
+  objectives: [
+    "Fetch data over HTTP robustly and transform it with vectorised NumPy and pandas operations",
+    "Clean, join and aggregate tabular data while handling missing values and duplicate keys explicitly",
+    "Call LLM APIs from Python with correct configuration, error handling, streaming and async fan-out",
+    "Validate model output with Pydantic and build embedding-based semantic search with caching",
+    "Design data and AI code as tested functions and injectable clients rather than notebook cells",
+  ],
+  lessons: [dataWranglingWithNumpyAndPandas, callingLlmApisAndEmbeddings],
+  quiz: [
+    {
+      id: "m12-vectorise",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A pandas job computes `total = qty * price` with `df.iterrows()` and takes 4 minutes on 5 million rows. What is the best fix?",
+      options: ["Run it in 8 threads", "Replace the loop with the column expression `df[\"qty\"] * df[\"price\"]`", "Convert the DataFrame to a list of dicts first", "Use `df.apply(lambda r: r.qty * r.price, axis=1)`"],
+      answer: 1,
+      explanation: "Column arithmetic runs as a compiled loop over whole arrays, typically orders of magnitude faster than any per-row Python code. `apply(axis=1)` is still a Python call per row.",
+      optionNotes: ["Per-row Python code is bound by the GIL and interpreter overhead; threads do not help.", null, "That makes it slower, not faster.", "`apply(axis=1)` still calls Python once per row."],
+    },
+    {
+      id: "m12-merge",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "After `orders.merge(customers, on=\"customer_id\", how=\"left\")`, the result has more rows than `orders`. What happened?",
+      options: ["pandas always adds a header row", "`customers` contains duplicate `customer_id` values, so matching orders were duplicated", "Left joins drop unmatched rows", "Missing values were filled with zeros"],
+      answer: 1,
+      explanation: "A left join emits one output row per matching right-hand row. Pass `validate=\"many_to_one\"` so pandas raises `MergeError` on duplicate keys instead of silently inflating totals.",
+    },
+    {
+      id: "m12-stop-reason",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "If an LLM response has `stop_reason == \"max_tokens\"`, the generated JSON may be incomplete and must not be trusted as-is.",
+      answer: true,
+      explanation: "The model was cut off at your output limit. Validate (it will usually fail), then raise the limit or request less output.",
+    },
+    {
+      id: "m12-embeddings",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which statements about embedding-based search are correct? (Select all that apply)",
+      options: ["Queries and documents must be embedded with the same model", "After normalising rows, `docs @ query` gives cosine similarities", "A similarity of 0.8 means the same thing for every embedding model", "Embedding vectors should be cached keyed by content and model ID"],
+      answers: [0, 1, 3],
+      explanation: "Each model defines its own vector space, so scores are only comparable within one model and thresholds must be tuned per model. Normalised dot products are cosine similarities, and caching avoids paying to re-embed unchanged content.",
+    },
+    {
+      id: "m12-async",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "You need to send 3,000 short prompts to an LLM API from a script. Which approach balances speed and rate limits?",
+      options: ["A plain `for` loop with the sync client", "`asyncio.gather` over all 3,000 calls at once", "The async client with an `asyncio.Semaphore` limiting requests in flight", "A `ProcessPoolExecutor` with one process per prompt"],
+      answer: 2,
+      explanation: "The work is I/O-bound, so async overlaps the waiting, and the semaphore keeps concurrency under the provider's rate limit. Unbounded gather causes a flood of 429s; processes add overhead for no benefit.",
+    },
+    {
+      id: "m12-pydantic",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Name the exception class Pydantic raises when `Model.model_validate_json(text)` receives data that does not match the model.",
+      accepted: ["ValidationError", "pydantic.ValidationError", "pydantic_core.ValidationError"],
+      explanation: "`pydantic.ValidationError` lists every failing field with its location and error type, which you can log or feed back to the model for one repair attempt.",
+    },
+  ],
+  assignment: {
+    title: "Build a support-ticket insights pipeline",
+    brief: "Build `ticketlens`, a tested Python package that turns a CSV export of support tickets into insights. It cleans and aggregates the data with pandas, classifies each ticket with an LLM into a validated Pydantic model, and offers semantic search over past tickets using cached embeddings. It must run as a CLI, be fully unit-testable offline, and keep LLM cost visible.",
+    requirements: [
+      "Load the CSV with explicit dtypes and `parse_dates`; coerce bad numeric values with `pd.to_numeric(errors=\"coerce\")` and report how many rows were dropped; join a `customers.csv` with `validate=\"many_to_one\"`",
+      "Classify tickets with the async LLM client and an `asyncio.Semaphore`; validate replies with a Pydantic `Ticket` model, allow one repair attempt, and record failures instead of crashing",
+      "Read API keys and model IDs from the environment; set explicit `timeout` and `max_retries`; log `usage` for every call and print the total input/output tokens and estimated cost at the end (prices from config)",
+      "Embed ticket texts in batches, normalise them, cache the matrix in a `.npy` file keyed by a hash of the texts and the embedding model ID, and implement `search(query, k)` with NumPy",
+      "Hide both the LLM and the embedder behind `typing.Protocol` interfaces; unit tests use fakes and make no network calls; the package uses the src layout with a `ticketlens` console entry point",
+    ],
+    acceptanceCriteria: [
+      "`ticketlens report tickets.csv` prints tickets per category and per week plus the median first-response time, and writes `report.parquet`",
+      "`ticketlens classify tickets.csv` processes 500 tickets with at most the configured number of requests in flight and prints `ok=N failed=M` plus token totals",
+      "A second `ticketlens search \"refund not received\"` run reuses the cached embeddings (no embedding requests are made) and returns the top 5 tickets with scores",
+      "`pytest` passes offline in under 5 seconds and covers: invalid-then-valid LLM replies, two invalid replies, duplicate customer ids raising `MergeError`, and cache invalidation when the model ID changes",
+      "No API key or model ID appears anywhere in the source code",
+    ],
+    stretchGoals: [
+      "Rewrite the report step with the Polars lazy API and compare run time on a 1-million-row synthetic file",
+      "Stream a natural-language weekly summary to the terminal with `messages.stream`",
+      "Store embeddings in PostgreSQL with pgvector instead of a `.npy` file",
+    ],
+  },
+  summary: [
+    "httpx with explicit timeouts and `raise_for_status()` is the safe way to fetch data; one client per job pools connections.",
+    "NumPy and pandas are fast because they vectorise work into compiled loops; think in columns, use `axis=`, broadcasting and boolean masks.",
+    "Make data decisions explicit: declared dtypes, counted and handled missing values, `merge(validate=...)`, Parquet output.",
+    "LLM SDK calls need configuration from the environment, deliberate timeouts and retries, `stop_reason` checks, usage logging, streaming for humans and bounded async concurrency for batches.",
+    "Validate model output with Pydantic, build semantic search with normalised embeddings and a cache, and keep everything testable behind small interfaces.",
+  ],
+};
+
+export default pythonForDataAndAi;

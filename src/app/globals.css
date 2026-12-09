@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+ * Design tokens
+ * Calm, editorial palette. Accent colours are used sparingly and consistently.
+ * ------------------------------------------------------------------------- */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --surface-3: #e9edf2;
+  --text: #202938;
+  --text-2: #4b5768;
+  --muted: #64748b;
+  --border: #e5e9f0;
+  --border-strong: #d3d9e2;
+  --accent: #5267c9;
+  --accent-hover: #4357b5;
+  --accent-soft: #eceffa;
+  --accent-fg: #ffffff;
+  --teal: #269b88;
+  --teal-soft: #e5f4f1;
+  --success: #27845b;
+  --success-soft: #e6f3ec;
+  --warning: #c58a35;
+  --warning-soft: #faf1e3;
+  --danger: #c2453d;
+  --danger-soft: #fbeceb;
+  --code-bg: #171d2b;
+  --code-border: #252d3f;
+  --code-text: #d7dce6;
+  --ring: #5267c9;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f131b;
+  --surface: #161b25;
+  --surface-2: #1c2230;
+  --surface-3: #242b3a;
+  --text: #e3e7ee;
+  --text-2: #b7c0ce;
+  --muted: #8d98aa;
+  --border: #262d3b;
+  --border-strong: #333c4e;
+  --accent: #8394e6;
+  --accent-hover: #9aa8ec;
+  --accent-soft: #232a45;
+  --accent-fg: #0f131b;
+  --teal: #45b8a4;
+  --teal-soft: #17302d;
+  --success: #4caf7f;
+  --success-soft: #16291f;
+  --warning: #d9a55a;
+  --warning-soft: #2e2516;
+  --danger: #e2716a;
+  --danger-soft: #331b1a;
+  --code-bg: #10141e;
+  --code-border: #232a3a;
+  --code-text: #d7dce6;
+  --ring: #8394e6;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-code: var(--code-bg);
+  --color-code-line: var(--code-border);
+  --color-code-fg: var(--code-text);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow-card: var(--shadow);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* Thin, unobtrusive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Prose (lesson content)
+ * ------------------------------------------------------------------------- */
+.prose-lesson {
+  color: var(--text-2);
+  font-size: 0.97rem;
+  line-height: 1.75;
+}
+.prose-lesson > * + * {
+  margin-top: 0.9em;
+}
+.prose-lesson p,
+.prose-lesson li {
+  color: var(--text-2);
+}
+.prose-lesson strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.prose-lesson h3 {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin-top: 1.6em;
+}
+.prose-lesson h4 {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.97rem;
+  margin-top: 1.3em;
+}
+.prose-lesson ul {
+  list-style: disc;
+  padding-left: 1.3rem;
+}
+.prose-lesson ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.prose-lesson li + li {
+  margin-top: 0.3em;
+}
+.prose-lesson li::marker {
+  color: var(--muted);
+}
+.prose-lesson a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.prose-lesson :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+  color: var(--text);
+}
+.prose-lesson table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.prose-lesson th,
+.prose-lesson td {
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-lesson th {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
+ * Syntax highlighting (lezer classHighlighter → tok-* classes)
+ * Tuned for the dark code background in both themes.
+ * ------------------------------------------------------------------------- */
+.code-surface {
+  color: var(--code-text);
+}
+.tok-keyword,
+.tok-modifier,
+.tok-operatorKeyword,
+.tok-controlKeyword,
+.tok-definitionKeyword,
+.tok-moduleKeyword {
+  color: #c39ef0;
+}
+.tok-string,
+.tok-string2,
+.tok-special.tok-string {
+  color: #a5d6a7;
+}
+.tok-number,
+.tok-bool,
+.tok-null,
+.tok-atom {
+  color: #f2b880;
+}
+.tok-comment,
+.tok-lineComment,
+.tok-blockComment,
+.tok-meta {
+  color: #7c8699;
+  font-style: italic;
+}
+.tok-variableName.tok-definition,
+.tok-function,
+.tok-variableName.tok-function {
+  color: #89b4fa;
+}
+.tok-propertyName,
+.tok-attributeName {
+  color: #8ccfe0;
+}
+.tok-typeName,
+.tok-className,
+.tok-namespace,
+.tok-tagName {
+  color: #f0c674;
+}
+.tok-operator,
+.tok-punctuation {
+  color: #aab4c4;
+}
+.tok-regexp,
+.tok-escape {
+  color: #f28fad;
+}
+.tok-heading {
+  color: #f0c674;
+  font-weight: 600;
+}
+.tok-invalid {
+  color: #f28b82;
+}
+
+/* Hide scrollbar for horizontally scrolling tab strips */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

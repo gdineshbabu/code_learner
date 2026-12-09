@@ -1,0 +1,122 @@
+import type { Module } from "@/types/content";
+import loadingAndErrorUi from "../lessons/loading-errors-not-found/loading-and-error-ui";
+import notFoundAndRedirects from "../lessons/loading-errors-not-found/not-found-and-redirects";
+
+const loadingErrorsNotFound: Module = {
+  slug: "loading-errors-not-found",
+  title: "Loading UI, Error Handling and Not Found Pages",
+  level: "intermediate",
+  introduction: `Real applications are slow sometimes and broken sometimes. This module covers the special files and functions the App Router gives you for both: \`loading.tsx\` for instant loading states, \`error.tsx\`, \`global-error.tsx\` and \`catchError\` for recoverable failures, and \`notFound()\`, \`redirect()\`, \`forbidden()\` and \`unauthorized()\` for responses with precise HTTP status codes. You will learn the fixed component hierarchy that decides which boundary handles what, and why streaming changes when a status code can still be set.`,
+  objectives: [
+    "Compose loading, error and not-found boundaries using the segment component hierarchy",
+    "Separate expected errors (returned values) from uncaught exceptions (error boundaries)",
+    "Recover from failures with retry() and isolate widgets with catchError",
+    "Return correct 404, 401, 403, 307, 308 and 303 responses and avoid soft 404s",
+    "Explain how streaming commits the status code and how to work around it",
+  ],
+  lessons: [loadingAndErrorUi, notFoundAndRedirects],
+  quiz: [
+    {
+      id: "m3-hierarchy",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "In one segment, which boundary is the outermost after the layout and template?",
+      options: ["Suspense (loading.tsx)", "ErrorBoundary (error.tsx)", "Not-found boundary", "The page"],
+      answer: 1,
+      explanation: "The order is Layout > Template > ErrorBoundary > Suspense > NotFound boundary > Page, so an error can replace a loading state.",
+    },
+    {
+      id: "m3-error-client",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "`global-error.tsx` must be a Client Component and render its own `<html>` and `<body>`.",
+      answer: true,
+      explanation: "It replaces the root layout while active and, like every error boundary, requires `'use client'`.",
+    },
+    {
+      id: "m3-layout-throw",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Only `app/error.tsx` and `app/global-error.tsx` exist. The root layout `app/layout.tsx` throws. What renders?",
+      options: ["app/error.tsx", "app/global-error.tsx", "app/not-found.tsx", "Nothing; the build fails"],
+      answer: 1,
+      optionNotes: ["app/error.tsx is rendered inside the root layout and cannot catch its errors.", null, "notFound() was not called.", "This is a runtime error, not a build error."],
+      explanation: "Errors in a layout go to the parent's boundary; the root layout has no parent segment, so only global-error.tsx can catch them.",
+    },
+    {
+      id: "m3-soft-404",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "A product page renders `<p>Product not found</p>` when the ID is unknown. What is the problem?",
+      options: [
+        "Nothing, the message is clear",
+        "The response is 200, creating a soft 404 that search engines may index",
+        "It throws a hydration error",
+        "It disables streaming",
+      ],
+      answer: 1,
+      optionNotes: ["Users see the message, but crawlers see a successful page.", null, "Server and client render the same text.", "Streaming is unaffected."],
+      explanation: "Call `notFound()` so Next.js renders not-found.tsx with a 404 (or noindex once streaming started).",
+    },
+    {
+      id: "m3-redirect-order",
+      format: "multiple",
+      category: "concept",
+      difficulty: "hard",
+      prompt: "Which statements are true? (Select all that apply)",
+      options: [
+        "Code after `redirect()` never runs",
+        "`next.config` redirects run before Proxy and before rendering",
+        "`reset()` re-fetches the segment from the server",
+        "Error boundaries do not catch errors thrown in onClick handlers",
+      ],
+      answers: [0, 1, 3],
+      optionNotes: [null, null, "That is `retry()`; `reset()` re-renders without re-fetching.", null],
+      explanation: "`redirect()` throws, config redirects are evaluated early in the routing pipeline, and boundaries only catch errors during rendering. `retry()` (16.3+) is the re-fetching recovery function.",
+    },
+    {
+      id: "m3-code-status",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Which HTTP status does `permanentRedirect()` send when no streaming has started and it is not a no-JS form post?",
+      accepted: ["308"],
+      explanation: "`permanentRedirect()` sends 308 Permanent Redirect, preserving the request method.",
+    },
+  ],
+  assignment: {
+    title: "Make a blog resilient: loading, errors and correct status codes",
+    brief: "Take a small blog with `app/blog/page.tsx` (list) and `app/blog/[slug]/page.tsx` (detail) backed by a fake data module that can be configured to be slow or to throw. Add loading states, layered error boundaries, a not-found experience and redirects, then verify the status codes with `curl -I`.",
+    requirements: [
+      "Add `loading.tsx` skeletons for the list and the detail page",
+      "Add `app/error.tsx`, `app/blog/error.tsx` (with `retry()` and digest logging) and `app/global-error.tsx`",
+      "Call `notFound()` for unknown slugs and add a helpful `app/blog/[slug]/not-found.tsx` plus a root `app/not-found.tsx`",
+      "Add a permanent `next.config.ts` redirect from `/articles/:slug` to `/blog/:slug`",
+      "Create a post-creation Server Action that returns validation errors as state and redirects after success (outside try/catch)",
+    ],
+    acceptanceCriteria: [
+      "`curl -I /blog/unknown-slug` returns 404 (existence check runs before any Suspense boundary)",
+      "`curl -I /articles/hello` returns 308 with `Location: /blog/hello`",
+      "Making the data module throw on the detail page shows `app/blog/error.tsx` while the blog layout stays visible, and `retry()` recovers once the failure stops",
+      "Throwing in `app/blog/layout.tsx` shows `app/error.tsx`",
+      "Invalid form input shows inline errors without losing the user's input",
+    ],
+    stretchGoals: [
+      "Wrap a 'related posts' widget in a `catchError` boundary",
+      "Enable `experimental.authInterrupts` and protect a drafts page with `unauthorized()` and `forbidden()`",
+    ],
+  },
+  summary: [
+    "Special files nest in a fixed order: Layout > Template > ErrorBoundary > Suspense > NotFound boundary > Page.",
+    "loading.tsx gives instant, prefetched fallbacks for the page and nested segments, not for the layout beside it.",
+    "error.tsx is a Client Component with `error`, `retry()` and `reset()`; global-error.tsx covers the root layout.",
+    "Interrupts (notFound, redirect, forbidden, unauthorized) throw; keep them out of try/catch.",
+    "Status codes can only be chosen before streaming starts; afterwards Next.js uses noindex or client-side redirects.",
+  ],
+};
+
+export default loadingErrorsNotFound;

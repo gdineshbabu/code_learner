@@ -1,0 +1,120 @@
+import type { Module } from "@/types/content";
+import pytestFundamentals from "../lessons/testing-with-pytest/pytest-fundamentals";
+import mockingAndTestStrategy from "../lessons/testing-with-pytest/mocking-and-test-strategy";
+
+const testingWithPytest: Module = {
+  slug: "testing-with-pytest",
+  title: "Testing with pytest",
+  level: "intermediate",
+  introduction: "Untested Python code fails at run time, in front of users. This module teaches pytest 8 on Python 3.13 from the ground up: how tests are discovered and reported, plain asserts with rich failure messages, fixtures, parametrization and marks. It then covers isolating dependencies with monkeypatch, unittest.mock and fakes, testing async code, property-based testing with Hypothesis, branch coverage, and a CI quality gate built on uv, ruff and pytest.",
+  objectives: [
+    "Structure a project's test suite and configure pytest in pyproject.toml",
+    "Write expressive tests with assert, pytest.raises, pytest.approx, fixtures and parametrize",
+    "Isolate external dependencies with monkeypatch, autospecced mocks and injected fakes",
+    "Test async code and use Hypothesis to find edge cases automatically",
+    "Measure branch coverage and enforce tests, linting and formatting in CI",
+  ],
+  lessons: [pytestFundamentals, mockingAndTestStrategy],
+  quiz: [
+    {
+      id: "m10-collect",
+      format: "single",
+      category: "bug",
+      difficulty: "easy",
+      prompt: "`uv run pytest` prints `collected 0 items` although `tests/checks_cart.py` contains `def test_total(): ...`. Why?",
+      options: ["Tests must be inside a class", "The file name does not match `test_*.py` or `*_test.py`", "pytest needs `unittest.TestCase`", "The function must return True"],
+      answer: 1,
+      explanation: "Default discovery only imports files named `test_*.py` or `*_test.py`. Rename the file (or change `python_files` in the config).",
+    },
+    {
+      id: "m10-fixture-scope",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Starting a PostgreSQL test container takes 4 seconds; each test inserts rows. What fixture design keeps tests fast *and* independent?",
+      options: [
+        "One function-scoped fixture that starts a container per test",
+        "A session-scoped container fixture plus a function-scoped fixture that opens a transaction and rolls it back after each test",
+        "A session-scoped connection that every test writes to without cleanup",
+        "Skip the database and assert on the SQL strings",
+      ],
+      answer: 1,
+      explanation: "Share the expensive, stable resource at session scope and isolate the mutable part (data) per test with a rolled-back transaction.",
+    },
+    {
+      id: "m10-patch",
+      format: "boolean",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "If `report.py` does `from datetime import datetime` and calls `datetime.now()`, patching `datetime.datetime.now` changes the time `report.py` sees.",
+      answer: false,
+      explanation: "Besides the lookup-site rule (`report.datetime` is a separate name), built-in types such as `datetime.datetime` cannot have attributes set at all. Inject a clock function or patch `report.datetime` with a stand-in.",
+    },
+    {
+      id: "m10-approx",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Complete: `assert mean([0.1, 0.2]) == pytest.______(0.15)`",
+      accepted: ["approx"],
+      explanation: "`pytest.approx` compares numbers (and sequences/dicts of numbers) with a tolerance.",
+    },
+    {
+      id: "m10-strategy",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which practices make a test suite more resilient to refactoring? (Select all that apply)",
+      options: [
+        "Asserting on returned values and stored state",
+        "Injecting fakes typed with Protocols",
+        "Asserting the exact order of every internal method call",
+        "Mocking only third-party boundaries such as HTTP APIs",
+      ],
+      answers: [0, 1, 3],
+      explanation: "Outcome-based assertions and boundary-only mocking describe behaviour; asserting internal call sequences couples tests to implementation details.",
+    },
+    {
+      id: "m10-hypothesis",
+      format: "single",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which is the best property to test for a JSON serializer `dumps`/`loads` pair with Hypothesis?",
+      options: ["`dumps(x)` is shorter than 100 characters", "`loads(dumps(x)) == x` for generated values", "`dumps` never raises", "`dumps(x)` contains a brace"],
+      answer: 1,
+      explanation: "A round-trip property holds for every valid input and checks both functions against each other.",
+    },
+  ],
+  assignment: {
+    title: "A fully tested URL-shortener core",
+    brief: "Build the core of a URL shortener as a small package (`shortener/`) with a `ShortenerService` that validates URLs, generates codes, stores mappings through a `Repository` Protocol and records click counts, plus a `fetch_title(url)` helper that calls an external site with httpx. Write a pytest suite that would let a team refactor it safely.",
+    requirements: [
+      "pytest, pytest-cov, hypothesis and ruff added as dev dependencies with uv; pytest configured in `[tool.pytest.ini_options]` with `testpaths`, `--strict-markers` and a registered `integration` marker",
+      "Fixtures in `tests/conftest.py`: an in-memory fake repository and a service built from it",
+      "Parametrized tests for URL validation (at least 6 valid/invalid cases with readable ids) and `pytest.raises(..., match=...)` for errors",
+      "`fetch_title` tested without network access using `patch(..., autospec=True)` or an injected client, including a timeout case via `side_effect`",
+      "A Hypothesis property test that encoding then decoding a numeric id to a short code round-trips",
+      "A GitHub Actions workflow (or equivalent script) running `uv sync --locked`, `ruff check`, `ruff format --check` and pytest with branch coverage",
+    ],
+    acceptanceCriteria: [
+      "`uv run pytest` passes with no network connection and in any order, because tests share no state",
+      "Branch coverage of the `shortener` package is at least 90% and `--cov-fail-under=90` is enforced",
+      "Breaking the code generator (for example, producing duplicate codes) makes at least one test fail with a clear message",
+      "No test uses `time.sleep`, real HTTP or files outside `tmp_path`",
+    ],
+    stretchGoals: [
+      "Add an `integration`-marked test that runs the repository against real SQLite in `tmp_path`, deselected by default with `-m \"not integration\"`",
+      "Make the service async and test it with the AnyIO plugin and `AsyncMock`",
+      "Run the suite in parallel with pytest-xdist and confirm it still passes",
+    ],
+  },
+  summary: [
+    "pytest discovers `test_*` functions in `test_*.py` files and turns plain `assert` into detailed failure reports through assertion rewriting.",
+    "Fixtures provide dependency-injected setup and teardown with scopes; `conftest.py` shares them; parametrize and marks control which cases run.",
+    "Replace dependencies with monkeypatch, autospecced mocks patched at the lookup site, or, preferably, fakes injected through Protocols.",
+    "Async tests need a plugin (pytest-asyncio or AnyIO); Hypothesis checks properties over generated inputs and shrinks failures.",
+    "Branch coverage finds untested paths, and a CI gate running uv, ruff and pytest keeps the main branch releasable.",
+  ],
+};
+
+export default testingWithPytest;

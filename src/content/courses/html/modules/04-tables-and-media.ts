@@ -1,0 +1,110 @@
+import type { Module } from "@/types/content";
+import dataTables from "../lessons/tables-and-media/data-tables";
+import imagesAndMedia from "../lessons/tables-and-media/images-and-media";
+
+const tablesAndMedia: Module = {
+  slug: "tables-and-media",
+  title: "Tables and Media",
+  level: "intermediate",
+  introduction: `Tables and media are where markup choices have the biggest measurable impact. A correctly structured table is announced cell by cell with its headers; a correctly described and sized image loads fast, never shifts the layout and is understood by everyone. This module covers data tables and the table model, then images, responsive images, video, audio and embedded content.`,
+  objectives: [
+    "Build accessible data tables with captions, header scopes and spanning cells",
+    "Predict how the table model places cells with colspan and rowspan",
+    "Write correct alt text and choose between informative, functional and decorative treatment",
+    "Deliver responsive images with srcset, sizes and picture while protecting LCP and CLS",
+    "Embed video, audio and iframes accessibly and safely",
+  ],
+  lessons: [dataTables, imagesAndMedia],
+  quiz: [
+    {
+      id: "m4-table-use",
+      format: "single",
+      category: "scenario",
+      difficulty: "easy",
+      prompt: "Which content is a good fit for `<table>`?",
+      options: ["A two-column page layout with sidebar", "A comparison of three plans across price, storage and support", "A grid of product cards", "A navigation menu"],
+      answer: 1,
+      explanation: "The plan comparison is genuinely two-dimensional data: each cell is meaningful by its row (plan) and column (feature). The others are layout or lists.",
+    },
+    {
+      id: "m4-scope",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "What does `scope=\"col\"` on a `<th>` do?",
+      options: ["Makes the column sortable", "Declares the header applies to the cells below it in its column", "Sets the column width", "Hides the column on mobile"],
+      answer: 1,
+      explanation: "`scope` tells the browser which cells a header describes so assistive technology can announce it with each cell.",
+    },
+    {
+      id: "m4-alt-link",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A magnifying-glass icon is the only content of a search button: `<button><img src=\"search.svg\" alt=\"?\"></button>`. What should the alt be?",
+      options: ["`\"\"`", "`\"magnifying glass\"`", "`\"Search\"`", "`\"icon\"`"],
+      answer: 2,
+      optionNotes: ["The button would then have no accessible name.", "Describes the picture, not the function.", null, "Meaningless to users."],
+      explanation: "For functional images, describe the action. The image's alt becomes the button's accessible name.",
+    },
+    {
+      id: "m4-cls",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Setting `width` and `height` attributes on an `<img>` prevents it from being responsive with CSS `width: 100%`.",
+      answer: false,
+      explanation: "With `height: auto` in CSS, the attributes only provide the aspect ratio. The image scales responsively and its space is reserved before it loads.",
+    },
+    {
+      id: "m4-implied-tbody",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "The parser automatically inserts which element between `<table>` and a directly nested `<tr>`? (element name only)",
+      accepted: ["tbody", "<tbody>"],
+      explanation: "An implied `<tbody>` is created, so the DOM is always `table > tbody > tr`.",
+    },
+    {
+      id: "m4-iframe",
+      format: "multiple",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "Which attributes should a below-the-fold third-party iframe usually have? (Select all that apply)",
+      options: ["title", "loading=\"lazy\"", "sandbox (with only the needed tokens)", "fetchpriority=\"high\""],
+      answers: [0, 1, 2],
+      optionNotes: [null, null, null, "High priority is for critical above-the-fold resources, not deferred embeds."],
+      explanation: "A title names the frame for assistive technology, lazy loading defers its cost, and sandbox limits what untrusted code can do.",
+    },
+  ],
+  assignment: {
+    title: "Accessible product comparison page",
+    brief: "Build a static product comparison page for three laptops: a comparison table, a responsive hero image, a gallery and a captioned review video. Audit it with the browser's accessibility inspector and Lighthouse.",
+    requirements: [
+      "A comparison table with caption, thead/tbody, column headers per laptop and row headers per specification, including one cell that uses colspan",
+      "The table is wrapped in a focusable, labelled horizontal scroll region",
+      "A hero image delivered with picture (AVIF + JPEG), srcset, sizes, width/height and fetchpriority=\"high\"",
+      "A gallery of at least four lazy-loaded images with appropriate alt text (at least one decorative)",
+      "A video with controls and an English captions track you write yourself",
+    ],
+    acceptanceCriteria: [
+      "The accessibility inspector shows header cells as columnheader/rowheader and the table name equals the caption",
+      "Lighthouse reports no missing alt text, no images without dimensions and a CLS of 0",
+      "At a 360px viewport the page does not scroll horizontally; only the table region does",
+      "The hero image is not lazy-loaded and is requested early in the network panel",
+    ],
+    stretchGoals: [
+      "Add a sticky first column to the table and verify it with keyboard scrolling",
+      "Provide a transcript below the video using `<details>`",
+    ],
+  },
+  summary: [
+    "Use tables only for tabular data; caption + th/scope make them understandable to assistive technology.",
+    "The table model places spanning cells in a grid; later cells take the next free slot.",
+    "Alt text depends on purpose: describe information, describe function, or use alt=\"\" for decoration.",
+    "srcset/sizes and picture serve the right file; width/height prevent layout shift; the LCP image is prioritised, not lazy-loaded.",
+    "Media needs captions or transcripts; embeds need titles and, when untrusted, a sandbox.",
+  ],
+};
+
+export default tablesAndMedia;

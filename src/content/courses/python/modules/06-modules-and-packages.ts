@@ -1,0 +1,110 @@
+import type { Module } from "@/types/content";
+import importsAndTheModuleSystem from "../lessons/modules-and-packages/imports-and-the-module-system";
+import packagingAndDependencyManagement from "../lessons/modules-and-packages/packaging-and-dependency-management";
+
+const modulesAndPackages: Module = {
+  slug: "modules-and-packages",
+  title: "Modules, Packages and Dependency Management",
+  level: "intermediate",
+  introduction: "Real Python projects are many modules, a handful of packages and dozens of third-party dependencies. This module explains exactly how `import` finds and executes code (sys.modules, finders, sys.path), how to lay out packages so they import identically in tests, scripts and containers, and how to fix circular and shadowed imports. Then it turns code into an installable, reproducible project: a complete `pyproject.toml`, the src layout, entry points, the uv lock/sync workflow, wheels, CI and Docker.",
+  objectives: [
+    "Explain the import system and predict which file an import statement loads",
+    "Organise code into packages with clean public APIs and no circular imports",
+    "Write a complete pyproject.toml with dependencies, extras, dependency groups and entry points",
+    "Use uv and a committed lockfile to get identical environments on laptops, CI and Docker",
+    "Build and inspect wheels, and choose version ranges appropriately for libraries and applications",
+  ],
+  lessons: [importsAndTheModuleSystem, packagingAndDependencyManagement],
+  quiz: [
+    {
+      id: "m6-cache",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Why is module-level state (e.g. a dict defined at the top of `settings.py`) shared by every module that imports it?",
+      options: ["Python copies the dict into each importer", "The module is executed once and cached in `sys.modules`; every import returns the same object", "Module globals are stored in builtins", "Because of the GIL"],
+      answer: 1,
+      explanation: "Imports after the first return the cached module object, so all importers see the same globals.",
+    },
+    {
+      id: "m6-shadow",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "`import logging; logging.getLogger(__name__)` raises `AttributeError: module 'logging' has no attribute 'getLogger'`. What is the most likely cause?",
+      options: ["logging was removed in Python 3.13", "A local `logging.py` file (or `logging/` folder) shadows the standard library", "The virtual environment is not activated", "`getLogger` must be imported with `from`"],
+      answer: 1,
+      explanation: "The script directory precedes the standard library on `sys.path`. Check `logging.__file__` and rename the local file.",
+    },
+    {
+      id: "m6-dash-m",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "`python -m pkg.tool` sets up the package context so that relative imports inside `pkg/tool.py` work, while `python pkg/tool.py` does not.",
+      answer: true,
+      explanation: "`-m` imports the parent packages first and sets `__package__`; running the path executes the file with no parent package.",
+    },
+    {
+      id: "m6-circular-fix",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "`a.py` and `b.py` import names from each other at the top level and fail with a partially-initialized-module error. Which are legitimate fixes? (Select all that apply)",
+      options: ["Move the shared code into `c.py` that both import", "Import the module (`import a`) and access attributes at call time", "Insert the project directory into `sys.path` twice", "Move type-only imports under `if TYPE_CHECKING:`"],
+      answers: [0, 1, 3],
+      explanation: "Restructuring, late attribute access and type-only imports all remove the run-time dependency on a half-executed module. `sys.path` has nothing to do with the cycle.",
+    },
+    {
+      id: "m6-lock",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "A production deploy broke because a transitive dependency released a new major version. Your `pyproject.toml` pins all direct dependencies. What prevents this next time?",
+      options: ["Pinning direct dependencies with `==`", "Committing a lockfile for the full graph and installing with `uv sync --locked`", "Adding upper bounds to every library you publish", "Running `pip install --upgrade` in the Dockerfile"],
+      answer: 1,
+      explanation: "Only a lockfile pins transitive packages. Upgrades then happen deliberately via reviewed lockfile changes.",
+    },
+    {
+      id: "m6-extras",
+      format: "text",
+      category: "completion",
+      difficulty: "medium",
+      prompt: "Which `pyproject.toml` table holds development-only dependency sets (test, lint) that are never published? Give the table name including brackets.",
+      accepted: ["[dependency-groups]", "dependency-groups"],
+      explanation: "PEP 735 `[dependency-groups]` are local; `[project.optional-dependencies]` (extras) are published.",
+    },
+  ],
+  assignment: {
+    title: "Turn a script folder into an installable, locked package",
+    brief: "You are given a folder of loose scripts (`fetch.py`, `clean.py`, `report.py`) that import each other with `sys.path` hacks, share a `utils.py`, and have a circular import between `clean.py` and `report.py`. Restructure it into a properly packaged CLI called `datatool` that a teammate can install and run with one command, and that CI and Docker install reproducibly.",
+    requirements: [
+      "src layout with a `datatool` package, subpackages where sensible, a light `__init__.py` with `__all__` and `__version__` read via `importlib.metadata`",
+      "No `sys.path` manipulation anywhere; the circular import removed by restructuring (document the new dependency direction in the README)",
+      "`pyproject.toml` with a build backend, `requires-python`, runtime dependencies, a `pandas` optional extra named `dataframes`, and `[dependency-groups]` for `test` and `lint`",
+      "A `datatool` console entry point with `fetch`, `clean` and `report` subcommands; the heavy optional dependency is imported lazily only in the subcommand that needs it",
+      "Committed `uv.lock`; a CI workflow running `uv sync --locked`, ruff, pytest and `uv build`; a Dockerfile with a cached dependency-only layer and `--no-dev`",
+    ],
+    acceptanceCriteria: [
+      "`uv run datatool --help` works from any directory in the repo and lists the three subcommands",
+      "`python -X importtime -c \"import datatool.cli\"` shows pandas is not imported",
+      "`uv sync --locked` fails after editing dependencies in pyproject.toml without re-locking",
+      "Tests pass and import the installed package (src layout), and the built wheel contains every module and the entry point",
+      "The Docker image runs `datatool --help` and does not contain pytest or ruff",
+    ],
+    stretchGoals: [
+      "Load subcommands as plugins discovered through `importlib.metadata.entry_points(group=\"datatool.commands\")`",
+      "Publish to TestPyPI from CI using trusted publishing",
+      "Add a PEP 723 inline-metadata script in `scripts/` that runs with `uv run` without touching the project environment",
+    ],
+  },
+  summary: [
+    "An import checks `sys.modules`, finds a spec via `sys.meta_path` and `sys.path`, executes the module once and binds a name; `sys.path[0]` explains most shadowing bugs.",
+    "Packages need `__init__.py`; prefer absolute imports, run package code with `python -m` or entry points, and fix circular imports by restructuring.",
+    "`pyproject.toml` is the single source of project configuration: build backend, metadata, dependencies, extras, dependency groups, entry points and tool settings.",
+    "uv resolves into a universal `uv.lock`; `uv sync --locked` reproduces it on every machine, in CI and in cache-friendly Docker layers.",
+    "Wheels are pre-built archives installed by unpacking; build and inspect them in CI, and use the src layout so tests exercise what you ship.",
+  ],
+};
+
+export default modulesAndPackages;

@@ -1,0 +1,131 @@
+import type { Module } from "@/types/content";
+import serverComponents from "../lessons/server-and-client-components/server-components";
+import clientComponentsAndComposition from "../lessons/server-and-client-components/client-components-and-composition";
+
+const serverAndClientComponents: Module = {
+  slug: "server-and-client-components",
+  title: "Server and Client Components",
+  level: "intermediate",
+  introduction: `The App Router is built on React Server Components. Every component is a Server Component by default: it runs on the server, can read data directly, and ships no JavaScript. Client Components, marked with \`'use client'\`, add interactivity and are hydrated in the browser. This module explains what each side can do, what the RSC payload contains, how first loads differ from navigations, how props cross the boundary, and the composition patterns (children slots, providers, wrappers) that let you keep most of your app on the server while still building rich interactive UIs.`,
+  objectives: [
+    "Explain how Server Components, the RSC payload and hydration work together",
+    "Decide which parts of a page must be Client Components",
+    "Pass serializable props and Server Actions across the boundary",
+    "Compose Server Components inside Client Components with children and props",
+    "Prevent server code leaks with server-only and fix hydration mismatches",
+  ],
+  lessons: [serverComponents, clientComponentsAndComposition],
+  quiz: [
+    {
+      id: "m4-default",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Which statement about components in the App Router is correct?",
+      options: [
+        "Components are Client Components unless marked 'use server'",
+        "Components are Server Components unless they are in the client module graph",
+        "Only page.tsx files can be Server Components",
+        "Server Components must be async",
+      ],
+      answer: 1,
+      optionNotes: ["'use server' marks Server Functions, not components.", null, "Any component in the server graph is a Server Component.", "They may be sync or async."],
+      explanation: "Server is the default; 'use client' (directly or via imports from a client module) moves code into the client graph.",
+    },
+    {
+      id: "m4-payload-navigation",
+      format: "boolean",
+      category: "concept",
+      difficulty: "medium",
+      prompt: "On a client-side navigation, the App Router downloads fresh HTML for the new page.",
+      answer: false,
+      explanation: "Navigations fetch (or reuse prefetched) RSC payloads for the changed segments; HTML is only used on the first load.",
+    },
+    {
+      id: "m4-boundary-choice",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "On a product page, which parts need to be Client Components? (Select all that apply)",
+      options: [
+        "An image carousel with swipe gestures",
+        "The product description rendered from Markdown",
+        "A quantity selector with + and - buttons",
+        "The reviews list read from the database",
+      ],
+      answers: [0, 2],
+      optionNotes: [null, "Static rendering belongs on the server, keeping the Markdown library out of the bundle.", null, "Reading and rendering data is server work."],
+      explanation: "Only parts that need state, effects or event handlers must be client; everything else stays on the server.",
+    },
+    {
+      id: "m4-function-prop",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "A Server Component renders `<Button onClick={() => console.log('hi')} />` where Button is a Client Component. What happens?",
+      options: [
+        "It works; the function runs in the browser",
+        "An error: functions cannot be passed to Client Components unless they are Server Functions",
+        "The function runs on the server when clicked",
+        "The prop is silently dropped",
+      ],
+      answer: 1,
+      optionNotes: ["Functions are not serializable into the RSC payload.", null, "Only 'use server' functions become callable server references.", "React reports an error instead of dropping it."],
+      explanation: "Define the handler inside the Client Component, or pass a Server Action.",
+    },
+    {
+      id: "m4-server-only",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "What does `import 'server-only'` do?",
+      options: [
+        "Runs the module only on the edge",
+        "Makes the build fail if the module is imported into the client graph",
+        "Encrypts the module's exports",
+        "Marks the module's functions as Server Actions",
+      ],
+      answer: 1,
+      explanation: "It is a guard against environment poisoning: server code accidentally bundled for the browser.",
+    },
+    {
+      id: "m4-children",
+      format: "text",
+      category: "completion",
+      difficulty: "easy",
+      prompt: "Which prop is most commonly used to render a Server Component inside a Client Component wrapper?",
+      accepted: ["children", "props.children"],
+      explanation: "`<ClientWrapper><ServerChild /></ClientWrapper>` passes the server-rendered output through `children`.",
+    },
+  ],
+  assignment: {
+    title: "Build a product page with a minimal client footprint",
+    brief: "Create `app/products/[slug]/page.tsx` for a store. Data comes from a server-only module. The page must include an image carousel, an add-to-cart control with quantity, a Markdown description, a reviews list and a 'write a review' modal whose form content is server-rendered. Measure the client JavaScript for the route before and after moving the boundary to the leaves.",
+    requirements: [
+      "Data access lives in `lib/catalog.ts` with `import 'server-only'`",
+      "The page and layout are Server Components; only the carousel, quantity control and modal wrapper are 'use client'",
+      "The modal receives its form content as `children` from the server page",
+      "Props passed to Client Components are minimal DTOs (no full database rows)",
+      "A theme or cart context is provided by a single client providers component in the layout",
+    ],
+    acceptanceCriteria: [
+      "`next build` succeeds and importing `lib/catalog.ts` from a client file makes it fail",
+      "The Markdown library does not appear in the route's client bundle",
+      "No hydration warnings appear in the browser console",
+      "Clicking + and - and opening the modal work after hydration; the description and reviews are present in the initial HTML (view source)",
+    ],
+    stretchGoals: [
+      "Pass the reviews query as a promise to a client filter component and unwrap it with `use()` inside Suspense",
+      "Compare route bundle sizes with and without the refactor and write down the difference",
+    ],
+  },
+  summary: [
+    "Server Components are the default: async, close to the data, zero client JavaScript.",
+    "The RSC payload carries server output, client references and props; HTML is only for the first load.",
+    "'use client' marks a module-graph entry point; push it to interactive leaves.",
+    "Props across the boundary must be serializable; functions only as Server Actions.",
+    "Compose with children/props slots and client providers; guard server code with server-only and keep renders deterministic.",
+  ],
+};
+
+export default serverAndClientComponents;

@@ -1,0 +1,121 @@
+import type { Module } from "@/types/content";
+import testingWithSupertest from "../lessons/testing-and-production/testing-with-supertest";
+import productionReadiness from "../lessons/testing-and-production/production-readiness";
+import performanceDeploymentAndMigration from "../lessons/testing-and-production/performance-deployment-and-migration";
+
+const testingAndProduction: Module = {
+  slug: "testing-and-production",
+  title: "Testing and Production",
+  level: "advanced",
+  introduction: "The final module takes the layered, secured API from the previous modules and makes it safe to change and safe to run. You will test services, middleware and routes with `node:test` and Supertest using the `createApp(deps)` factory, make the service operable with structured pino logs, validated configuration, liveness and readiness probes and a graceful SIGTERM shutdown, and then tune performance, package the app in a production Docker image and upgrade an Express 4 codebase to Express 5 with the test suite as your safety net.",
+  objectives: [
+    "Write fast, isolated unit, HTTP and integration tests with node:test, node:assert/strict and Supertest",
+    "Emit structured, redacted, correlated logs and configure an Express app for production",
+    "Implement liveness and readiness endpoints and a graceful shutdown that drops no in-flight requests",
+    "Diagnose event-loop blocking and use compression, ETags and Cache-Control appropriately",
+    "Scale statelessly, build a production container image and migrate an Express 4 app to Express 5",
+  ],
+  lessons: [testingWithSupertest, productionReadiness, performanceDeploymentAndMigration],
+  quiz: [
+    {
+      id: "m5-testable-app",
+      format: "single",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "Which project structure makes an Express app easiest to test with Supertest?",
+      options: ["`app.js` creates the app and calls `app.listen(3000)`", "`createApp(deps)` returns the app without listening; `server.js` calls `listen`", "Every route file starts its own server", "Tests import `server.js` and send requests to `localhost:3000`"],
+      answer: 1,
+      explanation: "A side-effect-free factory lets each test build an app with its own fakes, and Supertest binds it to an ephemeral port. Listening at import time causes port collisions and processes that never exit.",
+    },
+    {
+      id: "m5-shutdown-order",
+      format: "single",
+      category: "scenario",
+      difficulty: "medium",
+      prompt: "Kubernetes sends SIGTERM to a pod. In which order should the Express service react?",
+      options: [
+        "Exit immediately with code 0",
+        "End the database pool, then call `server.close()`",
+        "Fail readiness, call `server.close()` and wait (with a deadline), then close the pool and exit",
+        "Ignore the signal and wait for SIGKILL",
+      ],
+      answer: 2,
+      explanation: "Stop receiving new traffic first, let in-flight requests finish while they can still use the database, force-close after a deadline below the grace period, then release resources and exit.",
+      optionNotes: ["In-flight requests are cut off.", "In-flight requests lose their database connection.", null, "SIGKILL skips all cleanup."],
+    },
+    {
+      id: "m5-liveness",
+      format: "boolean",
+      category: "concept",
+      difficulty: "easy",
+      prompt: "The liveness endpoint should return 503 whenever the database is unreachable.",
+      answer: false,
+      explanation: "Restarting API containers does not fix a database outage and causes restart storms. Dependency checks belong in readiness; liveness reflects only the process.",
+    },
+    {
+      id: "m5-test-hang",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "All tests in `orders.test.js` pass, but `node --test` never exits. The file creates a `pg` pool in a `before` hook. What is missing?",
+      options: ["`await pool.end()` in an `after` hook", "A call to `app.listen()`", "`--test-concurrency=1`", "`assert.ok(true)` at the end of the file"],
+      answer: 0,
+      explanation: "An open pool keeps sockets (handles) alive, so the test file's process cannot exit. Close every resource you open in an `after` hook.",
+    },
+    {
+      id: "m5-express5-query",
+      format: "single",
+      category: "bug",
+      difficulty: "medium",
+      prompt: "After upgrading to Express 5, a middleware fails with a `TypeError` on this line. What is the fix?",
+      code: { language: "javascript", code: `req.query = QuerySchema.parse(req.query);` },
+      options: ["Downgrade to Express 4", "Store the parsed value elsewhere, e.g. `res.locals.query = QuerySchema.parse(req.query)`", "Use `app.set(\"query parser\", \"extended\")`", "Wrap the line in try/catch"],
+      answer: 1,
+      explanation: "`req.query` is a read-only getter in Express 5. Keep validated data on `res.locals` (or a typed property you define) and read it from there.",
+      optionNotes: [null, null, "That changes how query strings are parsed, not whether `req.query` is writable.", "Swallowing the error leaves the handler without validated data."],
+    },
+    {
+      id: "m5-perf",
+      format: "multiple",
+      category: "scenario",
+      difficulty: "hard",
+      prompt: "p99 latency spikes on all routes whenever `/reports` is called. Which actions address the root cause? (Select all that apply)",
+      options: ["Profile `/reports` with `node --cpu-prof` and look for synchronous hot spots", "Move the report computation to a worker thread or background job", "Add the compression middleware", "Replace synchronous `*Sync` calls in the handler with async versions", "Raise the readiness probe timeout"],
+      answers: [0, 1, 3],
+      explanation: "Latency across unrelated routes means the event loop is blocked. Profiling finds the work; moving CPU work off the thread and using async I/O removes it. Compression and probe timeouts do not unblock the loop.",
+    },
+  ],
+  assignment: {
+    title: "Ship the notes API to production",
+    brief: "Take the secured notes API from module 4 and make it tested, operable and deployable on Express 5 and Node 24 LTS.",
+    requirements: [
+      "A `node:test` + Supertest suite that builds a fresh `createApp(deps)` per test with injected fakes and covers success, validation (400), authentication (401), authorization (403/404) and unexpected-error (500) paths for every notes route",
+      "Repository integration tests against a real PostgreSQL 17 database (Docker Compose or Testcontainers) with per-test isolation and the pool closed in `after`",
+      "pino and pino-http logging with request IDs echoed in `X-Request-Id`, redaction of authorization headers, cookies and passwords, and one completion line per request",
+      "`/healthz` (no dependencies) and `/readyz` (database check with a timeout, 503 during startup and shutdown), registered before authentication",
+      "A SIGTERM/SIGINT handler that fails readiness, drains with `server.close()`, force-closes after a configurable deadline, closes the pool and exits; `keepAliveTimeout` set above the load balancer idle timeout",
+      "A multi-stage Dockerfile on `node:24-slim` with `npm ci --omit=dev`, `USER node`, exec-form `CMD` and a `.dockerignore`",
+    ],
+    acceptanceCriteria: [
+      "`node --test` passes locally and in CI, in any order, and the process exits on its own",
+      "Sending SIGTERM while a slow request is in flight lets that request complete with 200, and new requests are refused",
+      "`/readyz` returns 503 when the database is stopped while `/healthz` still returns 200",
+      "No log line contains a bearer token, cookie or password, and every line for one request shares the same request ID",
+      "The container runs as a non-root user, contains no dev dependencies or secrets, and stops cleanly within the grace period",
+    ],
+    stretchGoals: [
+      "Load-test the list endpoint with autocannon before and after adding ETags and pagination, and record p50/p99 latency",
+      "Run `npx @expressjs/codemod upgrade` on an Express 4 branch of the project and document every change the tests caught",
+      "Export event-loop delay and per-route latency as metrics",
+    ],
+  },
+  summary: [
+    "Test at the cheapest level that proves the behaviour: services as units, routes with Supertest and injected fakes, repositories against a real database.",
+    "Production services log structured JSON with request IDs and redaction, validate configuration at startup and run with `NODE_ENV=production`.",
+    "Liveness is cheap and dependency-free; readiness checks dependencies and fails during shutdown; SIGTERM drains before resources close.",
+    "Keep the event loop free, cache with ETags and `Cache-Control`, and scale with stateless processes and replicas.",
+    "Ship slim, non-root images that receive signals, and migrate to Express 5 behind a passing test suite.",
+  ],
+};
+
+export default testingAndProduction;
