@@ -9,6 +9,8 @@ import { QuizRunner } from "@/components/quizzes/quiz-runner";
 import { LevelBadge } from "@/components/common/ui";
 import { ModuleLessonList } from "@/components/lessons/module-lesson-list";
 import { lessonKey, moduleKey } from "@/lib/content/keys";
+import { Suspense } from "react";
+import { ArticleSkeleton } from "@/components/common/page-skeletons";
 
 export function generateStaticParams() {
   const params = allModuleParams();
@@ -29,7 +31,7 @@ const TOC = [
   { id: "summary", title: "Summary" },
 ];
 
-export default async function ModulePage({ params }: PageProps<"/learn/[course]/[module]">) {
+async function ModuleView({ params }: Pick<PageProps<"/learn/[course]/[module]">, "params">) {
   const { course: courseSlug, module: moduleSlug } = await params;
   const found = getModule(courseSlug, moduleSlug);
   if (!found) notFound();
@@ -116,5 +118,14 @@ function List({ title, items }: { title: string; items: string[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Reads params inside Suspense so every link to this route can share one prefetched App Shell. */
+export default function ModulePage({ params }: PageProps<"/learn/[course]/[module]">) {
+  return (
+    <Suspense fallback={<ArticleSkeleton />}>
+      <ModuleView params={params} />
+    </Suspense>
   );
 }

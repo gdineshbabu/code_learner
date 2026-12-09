@@ -8,6 +8,8 @@ import { LessonContent, lessonToc } from "@/components/lessons/lesson-content";
 import { LessonTracker } from "@/components/lessons/lesson-tracker";
 import { LessonActions } from "@/components/lessons/lesson-actions";
 import { LevelBadge } from "@/components/common/ui";
+import { Suspense } from "react";
+import { ArticleSkeleton } from "@/components/common/page-skeletons";
 
 export function generateStaticParams() {
   const params = allLessonParams();
@@ -21,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[course]/[m
   return { title: loc ? `${loc.lesson.title} · ${loc.course.shortTitle}` : "Lesson", description: loc?.lesson.summary };
 }
 
-export default async function LessonPage({ params }: PageProps<"/learn/[course]/[module]/[lesson]">) {
+async function LessonView({ params }: Pick<PageProps<"/learn/[course]/[module]/[lesson]">, "params">) {
   const { course, module, lesson } = await params;
   const loc = getLesson(course, module, lesson);
   if (!loc) notFound();
@@ -55,5 +57,14 @@ export default async function LessonPage({ params }: PageProps<"/learn/[course]/
         <LessonActions lessonKey={loc.key} prev={prev} next={next} />
       </article>
     </LessonLayout>
+  );
+}
+
+/** Reads params inside Suspense so every link to this route can share one prefetched App Shell. */
+export default function LessonPage({ params }: PageProps<"/learn/[course]/[module]/[lesson]">) {
+  return (
+    <Suspense fallback={<ArticleSkeleton />}>
+      <LessonView params={params} />
+    </Suspense>
   );
 }

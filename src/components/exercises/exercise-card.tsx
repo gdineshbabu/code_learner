@@ -59,8 +59,8 @@ export function ExerciseCard({ exercise, globalId, context }: { exercise: Exerci
             {exercise.expectedOutput && <IOBox label="Expected output" value={exercise.expectedOutput} />}
           </div>
         )}
-        {exercise.kind === "code" ? <CodeWorkspace key={k} exercise={exercise} globalId={globalId} /> : <SelfCheckWorkspace key={k} exercise={exercise} globalId={globalId} />}
-        <HintsAndSolution key={k} exercise={exercise} globalId={globalId} />
+        {exercise.kind === "code" ? <CodeWorkspace key={`workspace-${k}`} exercise={exercise} globalId={globalId} /> : <SelfCheckWorkspace key={`workspace-${k}`} exercise={exercise} globalId={globalId} />}
+        <HintsAndSolution key={`hints-${k}`} exercise={exercise} globalId={globalId} />
       </div>
     </article>
   );

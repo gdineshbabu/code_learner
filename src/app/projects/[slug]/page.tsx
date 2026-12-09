@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, Flag, Layers, ListChecks, Mountain, TestTube2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { PROJECTS } from "@/content/projects";
 import { getCourse } from "@/lib/content/catalog";
 import { Markdown } from "@/components/content/markdown";
 import { Badge, DifficultyBadge } from "@/components/common/ui";
 import { CourseIconTile } from "@/components/common/course-icon";
+import { ArticleSkeleton } from "@/components/common/page-skeletons";
 
 export function generateStaticParams() {
   return PROJECTS.map((p) => ({ slug: p.slug }));
@@ -38,7 +39,7 @@ function Checklist({ items }: { items: string[] }) {
   );
 }
 
-export default async function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
+async function ProjectView({ params }: Pick<PageProps<"/projects/[slug]">, "params">) {
   const { slug } = await params;
   const p = PROJECTS.find((x) => x.slug === slug);
   if (!p) notFound();
@@ -100,5 +101,14 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         </nav>
       </aside>
     </div>
+  );
+}
+
+/** Reads params inside Suspense so every link to this route can share one prefetched App Shell. */
+export default function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
+  return (
+    <Suspense fallback={<ArticleSkeleton wide />}>
+      <ProjectView params={params} />
+    </Suspense>
   );
 }

@@ -11,6 +11,8 @@ import { CourseProgressSummary, ModuleOutline } from "@/components/courses/cours
 import { InterviewPrep } from "@/components/courses/interview-prep";
 import { lessonKey, moduleKey } from "@/lib/content/keys";
 import type { Level } from "@/types/content";
+import { Suspense } from "react";
+import { CourseSkeleton } from "@/components/common/page-skeletons";
 
 export function generateStaticParams() {
   return getCourses().map((c) => ({ course: c.slug }));
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/courses/[course]"
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "expert"];
 const LEVEL_TITLE: Record<Level, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced", expert: "Expert" };
 
-export default async function CoursePage({ params }: PageProps<"/courses/[course]">) {
+async function CourseView({ params }: Pick<PageProps<"/courses/[course]">, "params">) {
   const { course: slug } = await params;
   const course = getCourse(slug);
   if (!course) notFound();
@@ -193,5 +195,14 @@ export default async function CoursePage({ params }: PageProps<"/courses/[course
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Reads params inside Suspense so every link to this route can share one prefetched App Shell. */
+export default function CoursePage({ params }: PageProps<"/courses/[course]">) {
+  return (
+    <Suspense fallback={<CourseSkeleton />}>
+      <CourseView params={params} />
+    </Suspense>
   );
 }
